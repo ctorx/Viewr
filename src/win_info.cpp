@@ -16,6 +16,9 @@ const wchar_t* const kClassName = L"ViewrInfoPanel";
 
 // Layout in logical pixels.
 constexpr int kPadding = 20;
+constexpr int kPaddingLeft = 32; // extra room between the divider and the text
+// How far the divider fades from the border colour toward the background.
+constexpr int kDividerFade = 55;
 constexpr int kCopySize = 28;
 constexpr int kHistogramHeight = 64;
 constexpr int kLabelWidth = 112;
@@ -261,7 +264,7 @@ void InfoPanel::drawHistogram(HDC dc, const RECT& box) const {
 }
 
 int InfoPanel::layout(HDC dc, const RECT& client, bool draw) {
-    const int left = scale(kPadding);
+    const int left = scale(kPaddingLeft);
     const int right = std::max(left + 1, static_cast<int>(client.right) - scale(kPadding));
     const UINT wrap = DT_LEFT | DT_TOP | DT_WORDBREAK | DT_EDITCONTROL | DT_NOPREFIX;
     SetBkMode(dc, TRANSPARENT);
@@ -476,14 +479,12 @@ LRESULT InfoPanel::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
                                                     std::max<LONG>(client.bottom, 1));
             HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
             HGDIOBJ oldFont = SelectObject(dc, font_);
-            // The panel sits on the canvas colour, set apart by hairlines on
-            // the left and along the top, where it meets the caption.
+            // The panel sits on the canvas colour and flows into the caption
+            // above it, like the image area does. Only a faint divider on the
+            // left sets it apart.
             fillRect(dc, client, theme_.canvas);
-            const int line = std::max(1, scale(1));
-            RECT edge = {0, 0, line, client.bottom};
-            fillRect(dc, edge, theme_.barBorder);
-            RECT top = {0, 0, client.right, line};
-            fillRect(dc, top, theme_.barBorder);
+            RECT edge = {0, 0, std::max(1, scale(1)), client.bottom};
+            fillRect(dc, edge, blend(theme_.barBorder, theme_.canvas, kDividerFade));
             contentHeight_ = layout(dc, client, true);
             BitBlt(target, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
             SelectObject(dc, oldFont);
