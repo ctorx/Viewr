@@ -52,6 +52,7 @@ private:
     void showContextMenu(POINT screen);
     void copyCurrentImage();
     void openWith();
+    void print();
     void makeDefault();
     void deleteCurrent();
 
@@ -80,6 +81,7 @@ private:
     WindowChrome chrome_;
     Canvas canvas_;
     InfoPanel info_;
+    HMENU fileMenu_ = nullptr;
     HMENU viewMenu_ = nullptr;
     HMENU aboutMenu_ = nullptr;
     Settings settings_;

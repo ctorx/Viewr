@@ -41,9 +41,10 @@ WindowChrome::~WindowChrome() {
     if (appIcon_) DestroyIcon(appIcon_);
 }
 
-void WindowChrome::initialize(HWND frame, HMENU viewMenu, HMENU aboutMenu) {
+void WindowChrome::initialize(HWND frame, HMENU fileMenu, HMENU viewMenu, HMENU aboutMenu) {
     frame_ = frame;
     items_.clear();
+    items_.push_back(MenuItem{L"&File", L'f', fileMenu, {}});
     items_.push_back(MenuItem{L"&View", L'v', viewMenu, {}});
     items_.push_back(MenuItem{L"&About", L'a', aboutMenu, {}});
     rebuildFonts();

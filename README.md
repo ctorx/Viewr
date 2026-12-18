@@ -64,13 +64,15 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
 | Change the view mode | The toolbar's mode button: Fit (the starting mode), then Default, then Actual size |
 | Return to the mode's size | `Ctrl+0` |
 | Copy the image | `Ctrl+C`, or right-click the image |
+| Print | `Ctrl+P`, or **File → Print...**. Opens Windows' Print Pictures dialog, the one Windows Photo Viewer used, with printer, paper size, quality, layouts (full page, 4×6, 5×7, wallet, contact sheet...), copies and "fit picture to frame" |
+| Exit | **File → Exit** |
 | Open in another app | Right-click the image, then **Open With...** |
 | Delete (to the Recycle Bin) | `Delete`, the toolbar's red X, or right-click the image |
 | Pan | Drag the image when it is larger than the window |
 | Image info | `I`, or the toolbar's info button |
 | Full screen | `F11`. `Esc` leaves it |
 | Make Viewr the default | **About → Make Viewr the Default Image Viewer...** (**Stop Using Viewr as the Default** undoes it) |
-| Menus | `Alt+V` (View), `Alt+A` (About), `F10` |
+| Menus | `Alt+F` (File), `Alt+V` (View), `Alt+A` (About), `F10` |
 
 The toolbar fades in when the mouse moves over the image and fades out after
 two seconds.
@@ -158,6 +160,7 @@ builds never include it.
 | `src\win_info.*` | The image info panel |
 | `src\win_chrome.*` | The custom caption with the app name and inline menus |
 | `src\win_clipboard.*` | Copying text and images to the clipboard |
+| `src\win_print.*` | Printing through Windows' Print Pictures dialog |
 | `src\win_register.*` | Making Viewr the default image viewer from the About menu |
 | `src\win_theme.*`, `src\win_settings.*`, `src\win_update.*` | Palette and dark mode, saved settings, the self-updater |
 

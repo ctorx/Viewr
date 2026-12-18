@@ -39,6 +39,8 @@ enum Command : WORD {
     kCmdRegister,
     kCmdUnregister,
     kCmdDelete,
+    kCmdPrint,
+    kCmdExit,
 };
 
 // Posted to the parent when the zoom needs more pixels than the screen-sized

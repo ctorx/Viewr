@@ -1,4 +1,4 @@
-// The custom caption: app icon, "Viewr" in bold, the View and About menus,
+// The custom caption: app icon, "Viewr" in bold, the File, View and About menus,
 // the file name with its place in the folder, and the window buttons, all on
 // one row.
 //
@@ -23,7 +23,7 @@ public:
     WindowChrome(const WindowChrome&) = delete;
     WindowChrome& operator=(const WindowChrome&) = delete;
 
-    void initialize(HWND frame, HMENU viewMenu, HMENU aboutMenu);
+    void initialize(HWND frame, HMENU fileMenu, HMENU viewMenu, HMENU aboutMenu);
     void setTheme(const Theme& theme);
     void setDpi(int dpi);
     // `name` is the file name; `position` is e.g. "12 / 48" and drawn muted.

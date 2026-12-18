@@ -2,6 +2,7 @@
 
 #include "rotate_save.h"
 #include "win_clipboard.h"
+#include "win_print.h"
 #include "win_recycle.h"
 #include "win_register.h"
 
@@ -93,6 +94,10 @@ bool AppWindow::create(HINSTANCE instance, int showCommand, const std::wstring& 
     wc.lpszClassName = kClassName;
     if (!RegisterClassExW(&wc)) return false;
 
+    fileMenu_ = CreatePopupMenu();
+    AppendMenuW(fileMenu_, MF_STRING, kCmdPrint, L"&Print...\tCtrl+P");
+    AppendMenuW(fileMenu_, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(fileMenu_, MF_STRING, kCmdExit, L"E&xit");
     viewMenu_ = CreatePopupMenu();
     AppendMenuW(viewMenu_, MF_STRING, kCmdToggleInfo, L"Show &Image Info\tI");
     AppendMenuW(viewMenu_, MF_STRING, kCmdToggleAnimations, L"&Play Animations");
@@ -387,6 +392,8 @@ void AppWindow::command(WORD id) {
         case kCmdResetView: canvas_.resetView(); break;
         case kCmdCopyImage: copyCurrentImage(); break;
         case kCmdOpenWith: openWith(); break;
+        case kCmdPrint: print(); break;
+        case kCmdExit: PostMessageW(hwnd_, WM_CLOSE, 0, 0); break;
         case kCmdDelete: deleteCurrent(); break;
         case kCmdRegister: makeDefault(); break;
         case kCmdUnregister:
@@ -469,6 +476,10 @@ bool AppWindow::handleKey(WPARAM key) {
         case 'C':
             if (!ctrl || alt || shift) return false;
             command(kCmdCopyImage);
+            return true;
+        case 'P':
+            if (!ctrl || alt || shift) return false;
+            command(kCmdPrint);
             return true;
         case VK_DELETE:
             if (!plain || shift) return false;
@@ -708,6 +719,52 @@ void AppWindow::deleteCurrent() {
     showIndex(std::min(index_, static_cast<int>(files_.size()) - 1));
 }
 
+void AppWindow::print() {
+    const DecodedImage* shown = canvas_.image();
+    if (!shown || !shown->ok() || currentPath_.empty()) return;
+
+    // The dialog reads the file itself, so a pending rotation must be saved
+    // first, as for Open With. Formats it can't read, and rotations that
+    // can't be saved, go through a temporary copy of what is on screen.
+    bool direct = printsDirectly(currentPath_);
+    if (direct && canvas_.pendingTurns() != 0) {
+        if (canSaveRotation(currentPath_)) {
+            leaveCurrent(true);
+            schedule();
+        } else {
+            direct = false;
+        }
+    }
+
+    std::wstring target = currentPath_;
+    std::wstring error;
+    if (!direct) {
+        core::Orientation orientation = core::decodeOrientation(
+            core::rotateOrientation(shown->orientation, canvas_.pendingTurns()));
+        std::shared_ptr<const DecodedImage> full;
+        size_t frame = canvas_.currentFrame();
+        HCURSOR previous = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+        if (shown->scaled) {
+            DecodeOptions options;
+            options.allFrames = false;
+            full = decodeImage(shown->path, options);
+            frame = 0;
+        }
+        const DecodedImage& source = full ? *full : *shown;
+        target = source.ok() ? exportForPrinting(source, frame, orientation, &error) : std::wstring();
+        SetCursor(previous);
+        if (target.empty()) {
+            MessageBoxW(hwnd_, (L"Viewr couldn't print this image.\n\n" + error).c_str(), kAppTitle,
+                        MB_ICONWARNING | MB_OK);
+            return;
+        }
+    }
+    if (!showPrintPictures(target, &error)) {
+        MessageBoxW(hwnd_, (L"Viewr couldn't open the Print Pictures dialog.\n\n" + error).c_str(),
+                    kAppTitle, MB_ICONWARNING | MB_OK);
+    }
+}
+
 void AppWindow::makeDefault() {
     if (MessageBoxW(hwnd_,
                     L"Make Viewr the default app for photos and camera RAW files?\n\n"
@@ -934,7 +991,7 @@ LRESULT AppWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
         case WM_CREATE: {
             dpi_ = windowDpi(hwnd_);
             chrome_.setDpi(dpi_);
-            chrome_.initialize(hwnd_, viewMenu_, aboutMenu_);
+            chrome_.initialize(hwnd_, fileMenu_, viewMenu_, aboutMenu_);
             // Menu mnemonics stay hidden until the user reaches for the keyboard.
             SendMessageW(hwnd_, WM_CHANGEUISTATE,
                          MAKEWPARAM(UIS_INITIALIZE, UISF_HIDEACCEL | UISF_HIDEFOCUS), 0);
@@ -1017,7 +1074,10 @@ LRESULT AppWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
 
         case WM_INITMENUPOPUP: {
             HMENU menu = reinterpret_cast<HMENU>(wParam);
-            if (menu == viewMenu_) {
+            if (menu == fileMenu_) {
+                const DecodedImage* image = canvas_.image();
+                EnableMenuItem(menu, kCmdPrint, image && image->ok() ? MF_ENABLED : MF_GRAYED);
+            } else if (menu == viewMenu_) {
                 CheckMenuItem(menu, kCmdToggleInfo, settings_.infoPanel ? MF_CHECKED : MF_UNCHECKED);
                 CheckMenuItem(menu, kCmdToggleAnimations,
                               settings_.playAnimations ? MF_CHECKED : MF_UNCHECKED);
@@ -1107,9 +1167,10 @@ LRESULT AppWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
 
         case WM_DESTROY:
             loader_.stop();
+            if (fileMenu_) DestroyMenu(fileMenu_);
             if (viewMenu_) DestroyMenu(viewMenu_);
             if (aboutMenu_) DestroyMenu(aboutMenu_);
-            viewMenu_ = aboutMenu_ = nullptr;
+            fileMenu_ = viewMenu_ = aboutMenu_ = nullptr;
             PostQuitMessage(0);
             return 0;
 

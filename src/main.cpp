@@ -1,6 +1,7 @@
 // Entry point. Keeps startup work small: the window appears first and the
 // image decodes on a worker thread.
 #include "win_app.h"
+#include "win_print.h"
 #include "win_update.h"
 
 #include <objbase.h>
@@ -43,6 +44,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int showCommand) {
     // WIC (codec list, rotation saves on close) and the shell need COM here.
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     app::cleanUpAfterUpdate();
+    app::cleanUpPrintFiles();
 
     int code = 1;
     {
