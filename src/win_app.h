@@ -53,6 +53,7 @@ private:
     void copyCurrentImage();
     void openWith();
     void makeDefault();
+    void deleteCurrent();
 
     // Window.
     void command(WORD id);

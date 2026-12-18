@@ -43,6 +43,7 @@ constexpr wchar_t kGlyphRotate = 0xEB37;      // "refresh", a clockwise arrow
 constexpr wchar_t kGlyphScreenFull = 0xEB4C;   // Fit mode: fill the window
 constexpr wchar_t kGlyphScreenNormal = 0xEB4D; // Default mode: shrink large images
 constexpr wchar_t kGlyphInfo = 0xEA74;
+constexpr wchar_t kGlyphClose = 0xEA76; // an X, for delete
 
 D2D1_COLOR_F color(COLORREF c, float alpha = 1.0f) {
     return D2D1::ColorF(GetRValue(c) / 255.0f, GetGValue(c) / 255.0f, GetBValue(c) / 255.0f, alpha);
@@ -247,6 +248,11 @@ void Canvas::setNavigationEnabled(bool enabled) {
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void Canvas::setDeleteEnabled(bool enabled) {
+    deleteEnabled_ = enabled;
+    InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 void Canvas::showToast(const std::wstring& text) {
     toast_ = text;
     SetTimer(hwnd_, kTimerToast, kToastMs, nullptr);
@@ -281,7 +287,7 @@ void Canvas::stopAnimation() { KillTimer(hwnd_, kTimerFrame); }
 
 D2D1_RECT_F Canvas::toolbarRect() const {
     core::SizeD viewport = viewportSize();
-    float width = static_cast<float>(scale(kBarPadding * 2 + kButtonWidth * kButtonCount + kSeparator));
+    float width = static_cast<float>(scale(kBarPadding * 2 + kButtonWidth * kButtonCount + kSeparator * 2));
     float height = static_cast<float>(scale(kBarPadding * 2 + kButtonHeight));
     float left = std::round((static_cast<float>(viewport.width) - width) / 2);
     float bottom = static_cast<float>(viewport.height) - scale(kBarBottom);
@@ -291,7 +297,10 @@ D2D1_RECT_F Canvas::toolbarRect() const {
 D2D1_RECT_F Canvas::buttonRect(int button) const {
     D2D1_RECT_F bar = toolbarRect();
     float left = bar.left + scale(kBarPadding) + static_cast<float>(scale(kButtonWidth)) * button;
-    if (button == kInfo) left += scale(kSeparator);
+    // Separators before the info toggle and before delete, which sits apart
+    // at the far end so it is hard to hit by mistake.
+    if (button >= kInfo) left += scale(kSeparator);
+    if (button >= kDelete) left += scale(kSeparator);
     float top = bar.top + scale(kBarPadding);
     return D2D1::RectF(left, top, left + scale(kButtonWidth), top + scale(kButtonHeight));
 }
@@ -319,6 +328,7 @@ bool Canvas::buttonEnabled(int button) const {
         case kRotateLeft:
         case kRotateRight: return haveImage;
         case kModeButton: return haveImage;
+        case kDelete: return deleteEnabled_;
         default: return true;
     }
 }
@@ -330,6 +340,7 @@ WORD Canvas::buttonCommand(int button) const {
         case kModeButton: return kCmdCycleViewMode;
         case kRotateRight: return kCmdRotateRight;
         case kNext: return kCmdNext;
+        case kDelete: return kCmdDelete;
         default: return kCmdToggleInfo;
     }
 }
@@ -346,6 +357,7 @@ const wchar_t* Canvas::buttonLabel(int button) const {
             }
         case kRotateRight: return L"Rotate clockwise (Ctrl+.)";
         case kNext: return L"Next (Right)";
+        case kDelete: return L"Delete (Del)";
         default: return infoActive_ ? L"Hide image info (I)" : L"Show image info (I)";
     }
 }
@@ -513,12 +525,14 @@ void Canvas::drawToolbar() {
     brush_->SetColor(color(theme_.barBorder, alpha));
     rt_->DrawRoundedRectangle(shape, brush_.Get(), 1.0f);
 
-    // The thin line between the image tools and the info toggle.
-    D2D1_RECT_F info = buttonRect(kInfo);
-    float lineX = std::round(info.left - scale(kSeparator) / 2.0f) + 0.5f;
+    // Thin lines between the image tools, the info toggle and delete.
     brush_->SetColor(color(theme_.barBorder, alpha));
-    rt_->DrawLine(D2D1::Point2F(lineX, info.top + scale(8)),
-                      D2D1::Point2F(lineX, info.bottom - scale(8)), brush_.Get(), 1.0f);
+    for (int after : {kInfo, kDelete}) {
+        D2D1_RECT_F next = buttonRect(after);
+        float lineX = std::round(next.left - scale(kSeparator) / 2.0f) + 0.5f;
+        rt_->DrawLine(D2D1::Point2F(lineX, next.top + scale(8)),
+                      D2D1::Point2F(lineX, next.bottom - scale(8)), brush_.Get(), 1.0f);
+    }
 
     for (int i = 0; i < kButtonCount; ++i) {
         D2D1_RECT_F r = buttonRect(i);
@@ -537,9 +551,12 @@ void Canvas::drawToolbar() {
             case kModeButton:
                 glyph = mode_ == core::ViewMode::Fit ? kGlyphScreenFull : kGlyphScreenNormal;
                 break;
+            case kDelete: glyph = kGlyphClose; break;
             default: break;
         }
-        COLORREF ink = (i == kInfo && infoActive_) ? theme_.accent : theme_.menuText;
+        COLORREF ink = theme_.menuText;
+        if (i == kInfo && infoActive_) ink = theme_.accent;
+        if (i == kDelete) ink = theme_.error; // red
         brush_->SetColor(color(ink, alpha * (enabled ? 1.0f : 0.35f)));
         if (i == kRotateLeft) {
             // There is no counter-clockwise glyph: mirror the clockwise one.

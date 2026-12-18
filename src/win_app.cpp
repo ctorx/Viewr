@@ -2,6 +2,7 @@
 
 #include "rotate_save.h"
 #include "win_clipboard.h"
+#include "win_recycle.h"
 #include "win_register.h"
 
 #include <algorithm>
@@ -222,6 +223,7 @@ void AppWindow::showIndex(int index) {
     else canvas_.showPending();
 
     canvas_.setNavigationEnabled(files_.size() > 1);
+    canvas_.setDeleteEnabled(true);
     updateTitle();
     updateInfo();
     schedule();
@@ -385,6 +387,7 @@ void AppWindow::command(WORD id) {
         case kCmdResetView: canvas_.resetView(); break;
         case kCmdCopyImage: copyCurrentImage(); break;
         case kCmdOpenWith: openWith(); break;
+        case kCmdDelete: deleteCurrent(); break;
         case kCmdRegister: makeDefault(); break;
         case kCmdUnregister:
             unregisterAsDefault();
@@ -466,6 +469,10 @@ bool AppWindow::handleKey(WPARAM key) {
         case 'C':
             if (!ctrl || alt || shift) return false;
             command(kCmdCopyImage);
+            return true;
+        case VK_DELETE:
+            if (!plain || shift) return false;
+            command(kCmdDelete);
             return true;
         case VK_F10:
             if (shift || ctrl) return false;
@@ -622,6 +629,8 @@ void AppWindow::showContextMenu(POINT screen) {
     HMENU menu = CreatePopupMenu();
     AppendMenuW(menu, MF_STRING, kCmdCopyImage, L"&Copy Image\tCtrl+C");
     AppendMenuW(menu, MF_STRING, kCmdOpenWith, L"Open &With...");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kCmdDelete, L"&Delete\tDel");
     TrackPopupMenuEx(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, screen.x, screen.y,
                      hwnd_, nullptr);
     DestroyMenu(menu);
@@ -668,6 +677,35 @@ void AppWindow::openWith() {
     info.pcszFile = currentPath_.c_str();
     info.oaifInFlags = OAIF_EXEC;
     SHOpenWithDialog(hwnd_, &info);
+}
+
+void AppWindow::deleteCurrent() {
+    if (currentPath_.empty() || index_ < 0) return;
+    const std::wstring path = currentPath_;
+    // Stop prefetching so no decode holds the file open during the delete.
+    loader_.setJobs({});
+    if (!recycleFile(hwnd_, path)) {
+        schedule(); // cancelled or failed: the image stays, rotation and all
+        return;
+    }
+
+    // The file is gone, so an unsaved rotation has nothing to go to.
+    canvas_.clearPendingTurns();
+    cache_.erase(path);
+    savedAt_.erase(path);
+    files_.erase(files_.begin() + index_);
+    if (files_.empty()) {
+        index_ = -1;
+        currentPath_.clear();
+        canvas_.setNavigationEnabled(false);
+        canvas_.setDeleteEnabled(false);
+        canvas_.showMessage(L"No images left in this folder.");
+        updateTitle();
+        updateInfo();
+        return;
+    }
+    // The next image takes its place, or the previous one at the end.
+    showIndex(std::min(index_, static_cast<int>(files_.size()) - 1));
 }
 
 void AppWindow::makeDefault() {

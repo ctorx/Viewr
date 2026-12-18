@@ -38,6 +38,7 @@ enum Command : WORD {
     kCmdOpenWith,
     kCmdRegister,
     kCmdUnregister,
+    kCmdDelete,
 };
 
 // Posted to the parent when the zoom needs more pixels than the screen-sized
@@ -87,6 +88,8 @@ public:
     void setAnimationsEnabled(bool enabled);
     void setInfoActive(bool active);
     void setNavigationEnabled(bool enabled);
+    // Whether there is a current file for the delete button to delete.
+    void setDeleteEnabled(bool enabled);
 
     // A short note at the top of the view that disappears on its own.
     void showToast(const std::wstring& text);
@@ -98,7 +101,7 @@ private:
     static LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
     LRESULT handleMessage(UINT message, WPARAM wParam, LPARAM lParam);
 
-    enum Button { kPrev, kRotateLeft, kModeButton, kRotateRight, kNext, kInfo, kButtonCount };
+    enum Button { kPrev, kRotateLeft, kModeButton, kRotateRight, kNext, kInfo, kDelete, kButtonCount };
 
     int scale(int value) const { return MulDiv(value, dpi_, 96); }
     core::SizeD viewportSize() const;
@@ -176,6 +179,7 @@ private:
     int pressed_ = -1;
     bool infoActive_ = false;
     bool navigationEnabled_ = true;
+    bool deleteEnabled_ = false;
     bool trackingLeave_ = false;
 
     bool dragging_ = false;

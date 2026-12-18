@@ -35,8 +35,12 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
   beside the name copies the file's full path. The image area shrinks to make
   room and the image keeps its proportions.
 - **Right-click menu.** Right-clicking the image offers **Copy Image**, which
-  copies it at full resolution and turned the way it is shown, and **Open
-  With...**, which opens the Windows app picker.
+  copies it at full resolution and turned the way it is shown, **Open
+  With...**, which opens the Windows app picker, and **Delete**.
+- **Delete.** The red X at the right end of the toolbar, `Delete`, or the
+  right-click menu sends the image to the Recycle Bin, and the next image takes
+  its place. Windows asks first only when the Recycle Bin's "Display delete
+  confirmation dialog" setting is on, the same as in File Explorer.
 - **Saved rotation.** Rotating a JPEG or TIFF rewrites its EXIF orientation tag,
   which is lossless and leaves the pixels untouched. Rotating a PNG or BMP
   re-encodes it, which is also lossless. The file is written when you move to
@@ -61,6 +65,7 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
 | Return to the mode's size | `Ctrl+0` |
 | Copy the image | `Ctrl+C`, or right-click the image |
 | Open in another app | Right-click the image, then **Open With...** |
+| Delete (to the Recycle Bin) | `Delete`, the toolbar's red X, or right-click the image |
 | Pan | Drag the image when it is larger than the window |
 | Image info | `I`, or the toolbar's info button |
 | Full screen | `F11`. `Esc` leaves it |
