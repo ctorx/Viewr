@@ -169,6 +169,14 @@ bool canPan(const ViewState& view, SizeD image, SizeD viewport) {
            image.height * view.zoom > viewport.height + 0.5;
 }
 
+int sidePanelWidth(int windowWidth, int height, double aspect, int minWidth) {
+    if (windowWidth <= 0 || height <= 0 || aspect <= 0) return minWidth;
+    int imageWidth = static_cast<int>(std::lround(height * aspect));
+    int width = windowWidth - imageWidth;
+    width = std::min(width, windowWidth / 2);
+    return std::max(width, minWidth);
+}
+
 std::vector<uint32_t> orientPixels(const uint32_t* pixels, uint32_t width, uint32_t height,
                                    Orientation o, uint32_t* outWidth, uint32_t* outHeight) {
     const int turns = ((o.quarterTurns % 4) + 4) % 4;

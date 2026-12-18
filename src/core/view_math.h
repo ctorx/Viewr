@@ -116,6 +116,13 @@ RectD imageRect(const ViewState& view, SizeD image, SizeD viewport);
 // True when the image is larger than the viewport on either axis.
 bool canPan(const ViewState& view, SizeD image, SizeD viewport);
 
+// The width of a side panel that leaves an area exactly `aspect` (width over
+// height) wide for the image beside it, so an image of that shape fills the
+// area in Fit and Default modes. `windowWidth` and `height` are the space the
+// image and panel share. Clamped to [minWidth, windowWidth / 2], and never
+// below minWidth even when that is more than half.
+int sidePanelWidth(int windowWidth, int height, double aspect, int minWidth);
+
 // Mirrors and turns 32-bit pixels (rows of `width` pixels, no padding) by
 // `orientation`, producing the image as displayed. Sets the new size.
 std::vector<uint32_t> orientPixels(const uint32_t* pixels, uint32_t width, uint32_t height,

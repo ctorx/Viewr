@@ -17,7 +17,7 @@ const wchar_t* const kClassName = L"ViewrInfoPanel";
 // Layout in logical pixels.
 constexpr int kPadding = 20;      // bottom
 constexpr int kPaddingLeft = 80;  // room between the divider and the text
-constexpr int kPaddingRight = 32;
+constexpr int kPaddingRight = 48;
 constexpr int kPaddingTop = 40;   // room below the caption's divider
 constexpr int kCopySize = 32;
 constexpr int kHistogramHeight = 72;

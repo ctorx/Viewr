@@ -146,6 +146,17 @@ TEST(View, OrientationArithmetic) {
     }
 }
 
+TEST(View, SidePanelLeavesRoomForA3By2Image) {
+    // 1800 wide, 1000 high: a 3:2 image fills 1500, leaving 300.
+    CHECK_EQ(core::sidePanelWidth(1800, 1000, 1.5, 200), 300);
+    // Never narrower than the minimum.
+    CHECK_EQ(core::sidePanelWidth(1600, 1000, 1.5, 200), 200);
+    // Never more than half the window, unless the minimum demands it.
+    CHECK_EQ(core::sidePanelWidth(4000, 1000, 1.5, 200), 2000);
+    CHECK_EQ(core::sidePanelWidth(300, 1000, 1.5, 200), 200);
+    CHECK_EQ(core::sidePanelWidth(0, 0, 1.5, 200), 200);
+}
+
 TEST(View, OrientPixels) {
     // A 3x2 image:
     //   1 2 3

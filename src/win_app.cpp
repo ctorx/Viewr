@@ -22,6 +22,9 @@ constexpr UINT WM_APP_UPDATE_CHECKED = WM_APP + 2;
 constexpr UINT WM_APP_UPDATE_DOWNLOADED = WM_APP + 3;
 constexpr UINT WM_APP_ROTATION_SAVED = WM_APP + 4;
 
+// The image shape the info panel leaves room for: 3:2 landscape.
+constexpr double kPanelAspect = 3.0 / 2.0;
+
 // How far ahead and behind the current image to keep decoded.
 constexpr int kPrefetchAhead = 2;
 constexpr int kPrefetchBehind = 1;
@@ -480,8 +483,13 @@ void AppWindow::layoutChildren() {
     const int top = chrome_.captionHeight();
     const int height = std::max(0, static_cast<int>(client.bottom) - top);
     const bool showInfo = settings_.infoPanel && info_.hwnd();
-    // The panel never takes more than half the window.
-    const int infoWidth = showInfo ? std::min(info_.width(), static_cast<int>(client.right) / 2) : 0;
+    // The panel takes whatever a 3:2 landscape photo, the shape of most
+    // camera images, leaves over when fitted beside it. The image's right
+    // edge then meets the panel's divider. The width follows the window, not
+    // the image shown.
+    const int infoWidth = showInfo ? core::sidePanelWidth(static_cast<int>(client.right), height,
+                                                          kPanelAspect, info_.minWidth())
+                                   : 0;
 
     HDWP batch = BeginDeferWindowPos(2);
     batch = DeferWindowPos(batch, canvas_.hwnd(), nullptr, 0, top, client.right - infoWidth,

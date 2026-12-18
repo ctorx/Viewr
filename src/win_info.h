@@ -59,8 +59,8 @@ public:
     void setDpi(int dpi);
     void setContent(InfoContent content);
 
-    // The panel's width in pixels at the current DPI.
-    int width() const { return MulDiv(480, dpi_, 96); }
+    // The narrowest the panel gets, in pixels at the current DPI.
+    int minWidth() const { return MulDiv(380, dpi_, 96); }
 
 private:
     enum class Target { None, CopyPath, Folder, Maps };
