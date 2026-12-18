@@ -74,7 +74,8 @@ public:
 
     void zoomStep(bool zoomIn); // around the centre of the view
 
-    // The view mode applies to every image shown until it changes again.
+    // The view mode applies to every image shown until it changes again. It
+    // starts as Fit.
     // Cycling moves Default -> Actual -> Fit and re-sizes the current image.
     void cycleViewMode();
     core::ViewMode viewMode() const { return mode_; }
@@ -159,7 +160,7 @@ private:
     size_t frame_ = 0;
     bool animate_ = true;
     core::ViewState view_;
-    core::ViewMode mode_ = core::ViewMode::Default;
+    core::ViewMode mode_ = core::ViewMode::Fit; // Viewr opens in Fit mode
     int turns_ = 0;
     bool fullRequested_ = false;
 

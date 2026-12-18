@@ -67,7 +67,7 @@ Not yet checked by hand:
 - About menu: "Make Viewr the Default Image Viewer..." and "Stop Using Viewr as the Default".
 - Right-click on the image: Copy Image (also Ctrl+C) and Open With.
 - Info panel: a "Copy path" button, larger text, and a top border where it meets the caption.
-- View modes replace the fit toggle: Default, Actual size and Fit, cycled by the toolbar button and kept for the session.
+- View modes replace the fit toggle: Default, Actual size and Fit, cycled by the toolbar button and kept for the session. Viewr starts in Fit.
 - The caption shows "Viewr" in bold after the icon.
 
 Verified: the view modes and their persistence across images, the bold caption name, the panel's border and text, Copy path, and Copy Image at full resolution. Not run: the registration itself, because it would change this machine's real file associations.

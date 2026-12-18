@@ -26,7 +26,7 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
   image: **Default** shrinks large images to fit and keeps small ones at actual
   size, **Actual size** always shows one image pixel per screen pixel, and
   **Fit** always fills the window, enlarging small images too. The mode stays
-  for every image until you change it or close Viewr.
+  for every image until you change it or close Viewr. Viewr opens in **Fit**.
 - **Image info.** The info button on the toolbar, or `I`, opens a panel on the
   right. It leads with the file name and a short summary (size, megapixels,
   format, date), then the folder as a link that shows the file in File
@@ -57,7 +57,7 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
 | First / last | `Home` / `End` |
 | Rotate | `Ctrl+.` clockwise, `Ctrl+,` counter-clockwise, or the toolbar |
 | Zoom | Mouse wheel (around the cursor), `Ctrl+=` / `Ctrl+-` |
-| Change the view mode | The toolbar's mode button: Default, then Actual size, then Fit |
+| Change the view mode | The toolbar's mode button: Fit (the starting mode), then Default, then Actual size |
 | Return to the mode's size | `Ctrl+0` |
 | Copy the image | `Ctrl+C`, or right-click the image |
 | Open in another app | Right-click the image, then **Open With...** |
