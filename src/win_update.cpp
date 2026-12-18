@@ -3,6 +3,7 @@
 #include "version.h"
 
 #include <thread>
+#include <vector>
 #include <windows.h>
 #include <winhttp.h>
 
@@ -217,10 +218,16 @@ std::wstring downloadUpdate(const std::string& url, std::wstring* error) {
 
 bool installUpdate(const std::wstring& downloaded, std::wstring* error) {
     const std::wstring exe = exePath();
-    const std::wstring old = exe + L".old";
-    DeleteFileW(old.c_str()); // left over from an earlier update, if any
+    // Move the running program aside. Another Viewr window may still be
+    // running the program left from an earlier update, which keeps that
+    // ".old" file locked, so fall back to a fresh name when it is.
+    std::wstring old = exe + L".old";
+    DeleteFileW(old.c_str());
+    if (GetFileAttributesW(old.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        old = exe + L"." + std::to_wstring(GetTickCount64()) + L".old";
+    }
 
-    if (!MoveFileExW(exe.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+    if (!MoveFileExW(exe.c_str(), old.c_str(), 0)) {
         *error = L"Viewr could not rename itself (" + systemMessage(GetLastError()) +
                  L"). It may be in a folder that needs administrator rights.";
         return false;
@@ -252,14 +259,49 @@ bool relaunch(const std::wstring& document) {
 }
 
 void cleanUpAfterUpdate() {
-    std::wstring old = exePath() + L".old";
-    if (GetFileAttributesW(old.c_str()) == INVALID_FILE_ATTRIBUTES) return;
-    std::thread([old]() {
+    // Every "<exe>*.old" left by earlier updates. Windows still running an
+    // old version keep theirs locked; those go on a later start.
+    const std::wstring exe = exePath();
+    const size_t slash = exe.find_last_of(L'\\');
+    const std::wstring folder = slash == std::wstring::npos ? L"" : exe.substr(0, slash + 1);
+    std::vector<std::wstring> leftovers;
+    WIN32_FIND_DATAW data = {};
+    HANDLE find = FindFirstFileW((exe + L"*.old").c_str(), &data);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            leftovers.push_back(folder + data.cFileName);
+        } while (FindNextFileW(find, &data));
+        FindClose(find);
+    }
+    if (leftovers.empty()) return;
+    std::thread([leftovers]() {
+        // The previous process may still be exiting, so retry briefly.
         for (int attempt = 0; attempt < 20; ++attempt) {
-            if (DeleteFileW(old.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND) return;
+            bool all = true;
+            for (const std::wstring& path : leftovers) {
+                if (!DeleteFileW(path.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) all = false;
+            }
+            if (all) return;
             Sleep(500);
         }
     }).detach();
+}
+
+std::string installedVersion() {
+    const std::wstring exe = exePath();
+    DWORD ignored = 0;
+    DWORD size = GetFileVersionInfoSizeW(exe.c_str(), &ignored);
+    if (size == 0) return std::string();
+    std::vector<uint8_t> block(size);
+    VS_FIXEDFILEINFO* info = nullptr;
+    UINT length = 0;
+    if (!GetFileVersionInfoW(exe.c_str(), 0, size, block.data()) ||
+        !VerQueryValueW(block.data(), L"\\", reinterpret_cast<void**>(&info), &length) || !info) {
+        return std::string();
+    }
+    return std::to_string(HIWORD(info->dwFileVersionMS)) + "." +
+           std::to_string(LOWORD(info->dwFileVersionMS)) + "." +
+           std::to_string(HIWORD(info->dwFileVersionLS));
 }
 
 } // namespace app

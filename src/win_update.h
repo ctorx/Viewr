@@ -39,8 +39,14 @@ bool installUpdate(const std::wstring& downloaded, std::wstring* error);
 // Starts the (new) executable, reopening `document` (an image path) when it is not empty.
 bool relaunch(const std::wstring& document);
 
-// Deletes the "<exe>.old" left by a previous update. The old process may
-// still be exiting, so this retries briefly on a background thread.
+// The version of the Viewr.exe on disk, read from its version resource.
+// Differs from currentVersion() when another window has already installed
+// an update. Empty when it cannot be read.
+std::string installedVersion();
+
+// Deletes every "<exe>*.old" left by previous updates. The old process may
+// still be exiting, so this retries briefly on a background thread. Files
+// still held by other Viewr windows are left for a later start.
 void cleanUpAfterUpdate();
 
 } // namespace app

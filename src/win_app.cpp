@@ -728,6 +728,22 @@ void AppWindow::onUpdateChecked(UpdateCheck* raw) {
             break;
     }
 
+    // Another Viewr window may already have installed this release. This
+    // window still runs the old program, and must not replace the new one.
+    const std::string installed = installedVersion();
+    if (!installed.empty() && update::compareVersions(installed, result->release.tag) >= 0) {
+        std::wstring message = L"Viewr " + widen(installed) +
+                               L" is already installed. Another Viewr window updated it, and "
+                               L"this window is still running " + current +
+                               L".\n\nRestart this window now?";
+        if (MessageBoxW(hwnd_, message.c_str(), kAppTitle, MB_ICONINFORMATION | MB_YESNO) == IDYES) {
+            std::wstring document = currentPath_;
+            SendMessageW(hwnd_, WM_CLOSE, 0, 0);
+            relaunch(document);
+        }
+        return;
+    }
+
     if (result->release.assetUrl.empty()) {
         // A release without the program attached: offer the page instead.
         std::wstring message = L"Viewr " + latest + L" is available, but the release has no "
