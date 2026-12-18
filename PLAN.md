@@ -72,6 +72,8 @@ Not yet checked by hand:
 
 Verified: the view modes and their persistence across images, the bold caption name, the panel's border and text, Copy path, and Copy Image at full resolution. Not run: the registration itself, because it would change this machine's real file associations.
 
+Info panel redesign: a header with the file name, a copy-path button and summary lines; the folder as a link to File Explorer; a brightness histogram; small spaced section titles on the canvas colour; an "Open in Maps" link for GPS photos; 380 px wide. Verified by capture. The folder and maps links were not clicked in testing, to avoid opening windows on the user's screen.
+
 ## Build order
 
 1. Skeleton: scripts, window, theme, caption, WIC decode, Direct2D draw, fit.

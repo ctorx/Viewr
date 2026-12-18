@@ -28,9 +28,12 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
   **Fit** always fills the window, enlarging small images too. The mode stays
   for every image until you change it or close Viewr.
 - **Image info.** The info button on the toolbar, or `I`, opens a panel on the
-  right with file, camera, exposure and GPS details. The image area shrinks to
-  make room and the image keeps its proportions. **Copy path** at the top of
-  the panel copies the file's full path.
+  right. It leads with the file name and a short summary (size, megapixels,
+  format, date), then the folder as a link that shows the file in File
+  Explorer, a brightness histogram, and the camera, exposure and details
+  sections. Photos with GPS data get an **Open in Maps** link. The copy button
+  beside the name copies the file's full path. The image area shrinks to make
+  room and the image keeps its proportions.
 - **Right-click menu.** Right-clicking the image offers **Copy Image**, which
   copies it at full resolution and turned the way it is shown, and **Open
   With...**, which opens the Windows app picker.

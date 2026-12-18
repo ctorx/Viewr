@@ -521,15 +521,13 @@ void AppWindow::updateTitle() {
 
 void AppWindow::updateInfo() {
     if (!settings_.infoPanel) return;
-    info_.setPath(currentPath_);
     const DecodedImage* image = canvas_.image();
     if (image && image->path == currentPath_) {
-        info_.setLines(describeImage(*image, canvas_.pendingTurns()));
+        info_.setContent(describeImage(*image, canvas_.pendingTurns()));
     } else if (!currentPath_.empty()) {
-        info_.setLines({InfoLine{L"File", L"Name", core::fileNameOf(currentPath_)},
-                        InfoLine{L"File", L"Folder", core::folderOf(currentPath_)}});
+        info_.setContent(describePath(currentPath_));
     } else {
-        info_.setLines({});
+        info_.setContent(InfoContent());
     }
 }
 
