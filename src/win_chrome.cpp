@@ -14,8 +14,11 @@ constexpr int kButtonHeight = 32;
 constexpr int kIconLeft = 14;
 constexpr int kIconGap = 8;
 constexpr int kMenuItemPadding = 10;
+constexpr int kNameGap = 6; // between the app name and the first menu
 constexpr int kTitleGap = 14;
 constexpr int kButtonsRight = 4;
+
+const wchar_t* const kAppName = L"Viewr";
 
 void fillRect(HDC dc, const RECT& rect, COLORREF color) {
     SetDCBrushColor(dc, color);
@@ -34,6 +37,7 @@ COLORREF blend(COLORREF a, COLORREF b, int percentB) {
 WindowChrome::~WindowChrome() {
     if (captionFont_) DeleteObject(captionFont_);
     if (menuFont_) DeleteObject(menuFont_);
+    if (nameFont_) DeleteObject(nameFont_);
     if (appIcon_) DestroyIcon(appIcon_);
 }
 
@@ -78,6 +82,10 @@ void WindowChrome::rebuildFonts() {
                                static_cast<UINT>(dpi_));
     captionFont_ = CreateFontIndirectW(&metrics.lfCaptionFont);
     menuFont_ = CreateFontIndirectW(&metrics.lfMenuFont);
+    if (nameFont_) DeleteObject(nameFont_);
+    LOGFONTW name = metrics.lfCaptionFont;
+    name.lfWeight = FW_BOLD;
+    nameFont_ = CreateFontIndirectW(&name);
 
     if (appIcon_) DestroyIcon(appIcon_);
     int iconSize = scale(16);
@@ -103,11 +111,17 @@ bool WindowChrome::maximized() const {
 void WindowChrome::layoutMenuItems() {
     if (!frame_ || items_.empty()) return;
     HDC dc = GetDC(frame_);
-    HGDIOBJ previous = SelectObject(dc, menuFont_);
-
     int x = scale(kIconLeft) + scale(16) + scale(kIconGap);
     int top = scale(kCaptionPadding);
     int bottom = top + scale(kCaptionContent);
+
+    // The app name comes first, then the menus.
+    HGDIOBJ previous = SelectObject(dc, nameFont_);
+    SIZE nameSize = {};
+    GetTextExtentPoint32W(dc, kAppName, static_cast<int>(wcslen(kAppName)), &nameSize);
+    nameBounds_ = RECT{x, top, x + static_cast<int>(nameSize.cx), bottom};
+    x = nameBounds_.right + scale(kNameGap);
+    SelectObject(dc, menuFont_);
     for (MenuItem& item : items_) {
         std::wstring plain;
         for (wchar_t c : item.label) {
@@ -232,11 +246,17 @@ void WindowChrome::paint(HDC dc, const RECT& client) const {
                    iconSize, 0, nullptr, DI_NORMAL);
     }
 
+    // The app name, always shown.
+    HGDIOBJ previousFont = SelectObject(dc, nameFont_);
+    SetTextColor(dc, text);
+    RECT name = nameBounds_;
+    DrawTextW(dc, kAppName, -1, &name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
     // Menus.
     LRESULT uiState = SendMessageW(frame_, WM_QUERYUISTATE, 0, 0);
     UINT menuFlags = DT_CENTER | DT_VCENTER | DT_SINGLELINE;
     if (uiState & UISF_HIDEACCEL) menuFlags |= DT_HIDEPREFIX;
-    HGDIOBJ previousFont = SelectObject(dc, menuFont_);
+    SelectObject(dc, menuFont_);
     for (size_t i = 0; i < items_.size(); ++i) {
         RECT bounds = items_[i].bounds;
         if (static_cast<int>(i) == openItem_ || static_cast<int>(i) == hotItem_) {

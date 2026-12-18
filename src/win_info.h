@@ -34,9 +34,11 @@ public:
     void setTheme(const Theme& theme);
     void setDpi(int dpi);
     void setLines(std::vector<InfoLine> lines);
+    // The full path the "Copy path" button copies. Empty hides the button.
+    void setPath(const std::wstring& path);
 
     // The panel's width in pixels at the current DPI.
-    int width() const { return MulDiv(300, dpi_, 96); }
+    int width() const { return MulDiv(320, dpi_, 96); }
 
 private:
     static LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -47,6 +49,7 @@ private:
     // content height.
     int layout(HDC dc, const RECT& client, bool draw);
     void scrollBy(int delta);
+    void setButtonHot(bool hot);
 
     HWND hwnd_ = nullptr;
     Theme theme_;
@@ -54,6 +57,11 @@ private:
     HFONT font_ = nullptr;
     HFONT sectionFont_ = nullptr;
     std::vector<InfoLine> lines_;
+    std::wstring path_;
+    RECT copyButton_ = {}; // where layout() last put the button; empty when hidden
+    bool copyHot_ = false;
+    bool copied_ = false;  // shows "Copied" briefly after a click
+    bool trackingLeave_ = false;
     int scroll_ = 0;
     int contentHeight_ = 0;
 };

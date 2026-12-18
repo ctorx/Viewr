@@ -2,8 +2,11 @@
 
 #include "core/view_math.h"
 
+#include "win_clipboard.h"
+
 #include <algorithm>
 #include <shlwapi.h>
+#include <windowsx.h>
 
 namespace app {
 namespace {
@@ -16,6 +19,11 @@ constexpr int kLabelWidth = 92;
 constexpr int kColumnGap = 10;
 constexpr int kRowGap = 6;
 constexpr int kSectionGap = 18;
+constexpr int kButtonPadX = 8;
+constexpr int kButtonPadY = 3;
+
+constexpr UINT_PTR kTimerCopied = 1;
+constexpr UINT kCopiedMs = 1500;
 
 std::wstring widen(const std::string& text) {
     if (text.empty()) return std::wstring();
@@ -104,8 +112,12 @@ void InfoPanel::rebuildFonts() {
     NONCLIENTMETRICSW metrics = {sizeof(metrics)};
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0,
                                static_cast<UINT>(dpi_));
-    font_ = CreateFontIndirectW(&metrics.lfMessageFont);
-    LOGFONTW section = metrics.lfMessageFont;
+    // A notch above the system message font (9pt becomes 10.5pt), which
+    // reads small next to a photo.
+    LOGFONTW body = metrics.lfMessageFont;
+    body.lfHeight = MulDiv(body.lfHeight, 7, 6);
+    font_ = CreateFontIndirectW(&body);
+    LOGFONTW section = body;
     section.lfWeight = FW_SEMIBOLD;
     sectionFont_ = CreateFontIndirectW(&section);
 }
@@ -119,6 +131,18 @@ void InfoPanel::setDpi(int dpi) {
     dpi_ = dpi > 0 ? dpi : 96;
     rebuildFonts();
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void InfoPanel::setPath(const std::wstring& path) {
+    if (path_ != path) copied_ = false;
+    path_ = path;
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void InfoPanel::setButtonHot(bool hot) {
+    if (copyHot_ == hot) return;
+    copyHot_ = hot;
+    InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
 void InfoPanel::setLines(std::vector<InfoLine> lines) {
@@ -136,6 +160,7 @@ int InfoPanel::layout(HDC dc, const RECT& client, bool draw) {
 
     int y = scale(kPadding) - scroll_;
     std::wstring section;
+    copyButton_ = RECT{};
     if (lines_.empty()) {
         SelectObject(dc, font_);
         SetTextColor(dc, theme_.muted);
@@ -153,6 +178,24 @@ int InfoPanel::layout(HDC dc, const RECT& client, bool draw) {
             if (draw) {
                 SetTextColor(dc, theme_.text);
                 DrawTextW(dc, section.c_str(), -1, &r, flags);
+            }
+            // The one action in the panel: copying the file's full path,
+            // on the right of the first heading.
+            if (copyButton_.right == 0 && !path_.empty()) {
+                SelectObject(dc, font_);
+                const wchar_t* text = copied_ ? L"Copied" : L"Copy path";
+                RECT measure = {0, 0, 0, 0};
+                DrawTextW(dc, text, -1, &measure, DT_SINGLELINE | DT_CALCRECT | DT_NOPREFIX);
+                int width = measure.right + scale(kButtonPadX) * 2;
+                int height = measure.bottom + scale(kButtonPadY) * 2;
+                int top = (r.top + r.bottom) / 2 - height / 2;
+                copyButton_ = RECT{right - width, top, right, top + height};
+                if (draw) {
+                    if (copyHot_) fillRect(dc, copyButton_, theme_.buttonHot);
+                    SetTextColor(dc, theme_.accent);
+                    RECT label = copyButton_;
+                    DrawTextW(dc, text, -1, &label, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX);
+                }
             }
             y = r.bottom + scale(kRowGap);
         }
@@ -216,8 +259,13 @@ LRESULT InfoPanel::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
             HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
             HGDIOBJ oldFont = SelectObject(dc, font_);
             fillRect(dc, client, theme_.barBackground);
-            RECT edge = {0, 0, std::max(1, scale(1)), client.bottom};
+            // Borders on the left and along the top, where the panel meets
+            // the caption.
+            const int line = std::max(1, scale(1));
+            RECT edge = {0, 0, line, client.bottom};
             fillRect(dc, edge, theme_.barBorder);
+            RECT top = {0, 0, client.right, line};
+            fillRect(dc, top, theme_.barBorder);
             contentHeight_ = layout(dc, client, true);
             BitBlt(target, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
             SelectObject(dc, oldFont);
@@ -232,6 +280,51 @@ LRESULT InfoPanel::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
             scrollBy(0);
             InvalidateRect(hwnd_, nullptr, FALSE);
             return 0;
+
+        case WM_MOUSEMOVE: {
+            POINT p = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            setButtonHot(PtInRect(&copyButton_, p) != FALSE);
+            if (!trackingLeave_) {
+                TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, hwnd_, 0};
+                trackingLeave_ = TrackMouseEvent(&track) != FALSE;
+            }
+            return 0;
+        }
+
+        case WM_MOUSELEAVE:
+            trackingLeave_ = false;
+            setButtonHot(false);
+            return 0;
+
+        case WM_SETCURSOR: {
+            POINT p;
+            GetCursorPos(&p);
+            ScreenToClient(hwnd_, &p);
+            if (LOWORD(lParam) == HTCLIENT && PtInRect(&copyButton_, p)) {
+                SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                return TRUE;
+            }
+            break;
+        }
+
+        case WM_LBUTTONUP: {
+            POINT p = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            if (PtInRect(&copyButton_, p) && copyText(hwnd_, path_)) {
+                copied_ = true;
+                SetTimer(hwnd_, kTimerCopied, kCopiedMs, nullptr);
+                InvalidateRect(hwnd_, nullptr, FALSE);
+            }
+            return 0;
+        }
+
+        case WM_TIMER:
+            if (wParam == kTimerCopied) {
+                KillTimer(hwnd_, kTimerCopied);
+                copied_ = false;
+                InvalidateRect(hwnd_, nullptr, FALSE);
+                return 0;
+            }
+            break;
 
         case WM_MOUSEWHEEL: {
             int lines = 3;

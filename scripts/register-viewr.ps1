@@ -149,7 +149,7 @@ $openCommand = "`"$ExePath`" `"%1`""
 
 # 1. ProgID: what the file types point at.
 Set-RegDefault "$Classes\$ProgId"                    "$AppName Image"
-Set-RegDefault "$Classes\$ProgId\DefaultIcon"        '%1' # let the thumbnail handler draw it
+Set-RegDefault "$Classes\$ProgId\DefaultIcon"        "`"$ExePath`",0"
 Set-RegDefault "$Classes\$ProgId\shell"              'open'
 Set-RegDefault "$Classes\$ProgId\shell\open"         "Open with $AppName"
 Set-RegDefault "$Classes\$ProgId\shell\open\command" $openCommand

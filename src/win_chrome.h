@@ -1,5 +1,6 @@
-// The custom caption: app icon, the View and About menus, the file name with
-// its place in the folder, and the window buttons, all on one row.
+// The custom caption: app icon, "Viewr" in bold, the View and About menus,
+// the file name with its place in the folder, and the window buttons, all on
+// one row.
 //
 // Windows owns the metrics of a standard title bar, so the only way to match
 // it to the canvas colour and fit the menus into it is to draw it ourselves:
@@ -71,8 +72,10 @@ private:
     bool hidden_ = false;
     HFONT captionFont_ = nullptr;
     HFONT menuFont_ = nullptr;
+    HFONT nameFont_ = nullptr; // bold, for the app name
+    RECT nameBounds_ = {};
     HICON appIcon_ = nullptr;
-    std::wstring name_ = L"Viewr";
+    std::wstring name_;
     std::wstring position_;
     std::vector<MenuItem> items_;
     int hotItem_ = -1;

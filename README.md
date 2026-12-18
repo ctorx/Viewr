@@ -22,9 +22,18 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
   colour profiles to sRGB.
 - **Animation.** GIF and WebP animations play. **View → Play Animations** turns
   playback off, and the setting is remembered.
+- **View modes.** The toolbar's mode button cycles three ways of sizing each
+  image: **Default** shrinks large images to fit and keeps small ones at actual
+  size, **Actual size** always shows one image pixel per screen pixel, and
+  **Fit** always fills the window, enlarging small images too. The mode stays
+  for every image until you change it or close Viewr.
 - **Image info.** The info button on the toolbar, or `I`, opens a panel on the
   right with file, camera, exposure and GPS details. The image area shrinks to
-  make room and the image keeps its proportions.
+  make room and the image keeps its proportions. **Copy path** at the top of
+  the panel copies the file's full path.
+- **Right-click menu.** Right-clicking the image offers **Copy Image**, which
+  copies it at full resolution and turned the way it is shown, and **Open
+  With...**, which opens the Windows app picker.
 - **Saved rotation.** Rotating a JPEG or TIFF rewrites its EXIF orientation tag,
   which is lossless and leaves the pixels untouched. Rotating a PNG or BMP
   re-encodes it, which is also lossless. The file is written when you move to
@@ -45,11 +54,14 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
 | First / last | `Home` / `End` |
 | Rotate | `Ctrl+.` clockwise, `Ctrl+,` counter-clockwise, or the toolbar |
 | Zoom | Mouse wheel (around the cursor), `Ctrl+=` / `Ctrl+-` |
-| Fit to window | `Ctrl+0`, or the toolbar's fit button |
-| Actual size | `Ctrl+Alt+0`, or the toolbar's fit button when the image is fitted |
+| Change the view mode | The toolbar's mode button: Default, then Actual size, then Fit |
+| Return to the mode's size | `Ctrl+0` |
+| Copy the image | `Ctrl+C`, or right-click the image |
+| Open in another app | Right-click the image, then **Open With...** |
 | Pan | Drag the image when it is larger than the window |
 | Image info | `I`, or the toolbar's info button |
 | Full screen | `F11`. `Esc` leaves it |
+| Make Viewr the default | **About → Make Viewr the Default Image Viewer...** (**Stop Using Viewr as the Default** undoes it) |
 | Menus | `Alt+V` (View), `Alt+A` (About), `F10` |
 
 The toolbar fades in when the mouse moves over the image and fades out after
@@ -57,14 +69,18 @@ two seconds.
 
 ## Installing
 
-1. Download `Viewr.exe` and `register-viewr.ps1` from the latest
+1. Download `Viewr.exe` from the latest
    [release](https://github.com/ctorx/Viewr/releases) into a folder of your
    choice, such as `C:\Tools\Viewr`.
-2. Run `.\register-viewr.ps1` from that folder. It makes Viewr the default app
-   for photos and RAW files (per user, no admin rights needed), adds "Open with
-   Viewr" to the right-click menu of images, and adds a Start Menu shortcut.
-   Pass `-Extensions .jpg,.png` to take over only some types, or `-Unregister`
-   to undo everything.
+2. Run it and choose **About → Make Viewr the Default Image Viewer...**. It
+   makes Viewr the default app for photos and RAW files (per user, no admin
+   rights needed), adds "Open with Viewr" to the right-click menu of images, and
+   adds a Start Menu shortcut. It then offers to open Windows Settings, where
+   you can confirm any type Windows kept on its earlier app.
+
+The release also carries `register-viewr.ps1`, which does the same from a
+script. Pass `-Extensions .jpg,.png` to take over only some types, or
+`-Unregister` to undo everything.
 
 ## Building
 
@@ -123,7 +139,7 @@ builds never include it.
 | Path | What it holds |
 | --- | --- |
 | `src\core\folder.*` | Supported extensions, Explorer-style natural sort, wrap-around stepping |
-| `src\core\view_math.*` | Fit, zoom, pan, rotation and EXIF orientation arithmetic |
+| `src\core\view_math.*` | View modes, zoom, pan, rotation, EXIF orientation arithmetic and pixel turning |
 | `src\core\exif.*` | EXIF reading and formatting, JPEG/PNG EXIF location, lossless orientation rewrite |
 | `src\core\update_check.*` | GitHub release JSON parsing and version comparison |
 | `src\decode.*` | WIC, LibRaw and libwebp decoding to premultiplied BGRA, colour management, animation frames |
@@ -132,7 +148,9 @@ builds never include it.
 | `src\win_app.*` | The main window: navigation, decode cache and prefetch, keys, menus, full screen, updates |
 | `src\win_canvas.*` | The Direct2D image view and the floating toolbar |
 | `src\win_info.*` | The image info panel |
-| `src\win_chrome.*` | The custom caption with inline menus |
+| `src\win_chrome.*` | The custom caption with the app name and inline menus |
+| `src\win_clipboard.*` | Copying text and images to the clipboard |
+| `src\win_register.*` | Making Viewr the default image viewer from the About menu |
 | `src\win_theme.*`, `src\win_settings.*`, `src\win_update.*` | Palette and dark mode, saved settings, the self-updater |
 
 ## Credits

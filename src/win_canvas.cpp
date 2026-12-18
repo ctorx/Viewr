@@ -40,8 +40,8 @@ constexpr float kBarRadius = 8.0f;
 constexpr wchar_t kGlyphArrowLeft = 0xEA9B;
 constexpr wchar_t kGlyphArrowRight = 0xEA9C;
 constexpr wchar_t kGlyphRotate = 0xEB37;      // "refresh", a clockwise arrow
-constexpr wchar_t kGlyphScreenFull = 0xEB4C;  // shown in fit mode: go to actual size
-constexpr wchar_t kGlyphScreenNormal = 0xEB4D; // shown when zoomed: go back to fit
+constexpr wchar_t kGlyphScreenFull = 0xEB4C;   // Fit mode: fill the window
+constexpr wchar_t kGlyphScreenNormal = 0xEB4D; // Default mode: shrink large images
 constexpr wchar_t kGlyphInfo = 0xEA74;
 
 D2D1_COLOR_F color(COLORREF c, float alpha = 1.0f) {
@@ -170,8 +170,8 @@ void Canvas::setImage(std::shared_ptr<const DecodedImage> image, bool sameImage)
     if (image_ && frame_ >= image_->frames.size()) frame_ = 0;
 
     if (image_ && !image_->ok()) message_ = image_->error;
-    if (sameImage) core::relayout(view_, orientedSize(), viewportSize());
-    else core::applyFit(view_, orientedSize(), viewportSize());
+    if (sameImage) core::relayout(view_, mode_, orientedSize(), viewportSize());
+    else core::applyMode(view_, mode_, orientedSize(), viewportSize());
     startAnimation();
     checkResolution();
     InvalidateRect(hwnd_, nullptr, FALSE);
@@ -202,7 +202,7 @@ void Canvas::showMessage(const std::wstring& message) {
 
 void Canvas::rotate(bool clockwise) {
     if (!image_ || !image_->ok()) return;
-    core::rotateView(view_, orientedSize(), viewportSize(), clockwise);
+    core::rotateView(view_, mode_, orientedSize(), viewportSize(), clockwise);
     turns_ = (((turns_ + (clockwise ? 1 : -1)) % 4) + 4) % 4;
     viewChanged();
 }
@@ -211,25 +211,19 @@ void Canvas::zoomStep(bool zoomIn) {
     if (!image_ || !image_->ok()) return;
     core::SizeD image = orientedSize();
     core::SizeD viewport = viewportSize();
-    double next = core::stepZoom(view_.zoom, zoomIn, core::fitZoom(image, viewport));
-    core::zoomAt(view_, image, viewport, next, viewport.width / 2, viewport.height / 2);
+    double next = core::stepZoom(view_.zoom, zoomIn, core::fitRatio(image, viewport));
+    core::zoomAt(view_, mode_, image, viewport, next, viewport.width / 2, viewport.height / 2);
     viewChanged();
 }
 
-void Canvas::fit() {
-    core::applyFit(view_, orientedSize(), viewportSize());
-    viewChanged();
+void Canvas::cycleViewMode() {
+    mode_ = core::nextViewMode(mode_);
+    resetView();
 }
 
-void Canvas::actualSize() {
-    if (!image_ || !image_->ok()) return;
-    core::actualSize(view_, orientedSize(), viewportSize());
+void Canvas::resetView() {
+    core::applyMode(view_, mode_, orientedSize(), viewportSize());
     viewChanged();
-}
-
-void Canvas::toggleFit() {
-    if (view_.fit) actualSize();
-    else fit();
 }
 
 void Canvas::setAnimationsEnabled(bool enabled) {
@@ -324,9 +318,7 @@ bool Canvas::buttonEnabled(int button) const {
         case kNext: return navigationEnabled_;
         case kRotateLeft:
         case kRotateRight: return haveImage;
-        case kFitButton:
-            // A small image is already at actual size when fitted.
-            return haveImage && !(view_.fit && view_.zoom >= 1.0);
+        case kModeButton: return haveImage;
         default: return true;
     }
 }
@@ -335,7 +327,7 @@ WORD Canvas::buttonCommand(int button) const {
     switch (button) {
         case kPrev: return kCmdPrevious;
         case kRotateLeft: return kCmdRotateLeft;
-        case kFitButton: return kCmdToggleFit;
+        case kModeButton: return kCmdCycleViewMode;
         case kRotateRight: return kCmdRotateRight;
         case kNext: return kCmdNext;
         default: return kCmdToggleInfo;
@@ -346,7 +338,12 @@ const wchar_t* Canvas::buttonLabel(int button) const {
     switch (button) {
         case kPrev: return L"Previous (Left)";
         case kRotateLeft: return L"Rotate counterclockwise (Ctrl+,)";
-        case kFitButton: return view_.fit ? L"Actual size (Ctrl+Alt+0)" : L"Fit to window (Ctrl+0)";
+        case kModeButton:
+            switch (mode_) {
+                case core::ViewMode::Actual: return L"Actual size. Click to fit the window";
+                case core::ViewMode::Fit: return L"Fit to window. Click for the default view";
+                default: return L"Default view: large images shrink to fit. Click for actual size";
+            }
         case kRotateRight: return L"Rotate clockwise (Ctrl+.)";
         case kNext: return L"Next (Right)";
         default: return infoActive_ ? L"Hide image info (I)" : L"Show image info (I)";
@@ -537,7 +534,9 @@ void Canvas::drawToolbar() {
             case kNext: glyph = kGlyphArrowRight; break;
             case kRotateLeft:
             case kRotateRight: glyph = kGlyphRotate; break;
-            case kFitButton: glyph = view_.fit ? kGlyphScreenFull : kGlyphScreenNormal; break;
+            case kModeButton:
+                glyph = mode_ == core::ViewMode::Fit ? kGlyphScreenFull : kGlyphScreenNormal;
+                break;
             default: break;
         }
         COLORREF ink = (i == kInfo && infoActive_) ? theme_.accent : theme_.menuText;
@@ -547,7 +546,11 @@ void Canvas::drawToolbar() {
             float mid = (r.left + r.right) / 2;
             rt_->SetTransform(D2D1::Matrix3x2F::Scale(-1.0f, 1.0f, D2D1::Point2F(mid, 0)));
         }
-        if (iconFormat_) rt_->DrawText(&glyph, 1, iconFormat_.Get(), r, brush_.Get());
+        if (i == kModeButton && mode_ == core::ViewMode::Actual) {
+            if (labelFormat_) rt_->DrawText(L"1:1", 3, labelFormat_.Get(), r, brush_.Get());
+        } else if (iconFormat_) {
+            rt_->DrawText(&glyph, 1, iconFormat_.Get(), r, brush_.Get());
+        }
         rt_->SetTransform(D2D1::Matrix3x2F::Identity());
     }
 
@@ -610,9 +613,10 @@ void Canvas::snapshot(const std::wstring& path) {
     FILE* text = nullptr;
     if (_wfopen_s(&text, (path + L".txt").c_str(), L"w") == 0 && text) {
         if (image_ && image_->ok()) {
-            fprintf(text, "bitmap %ux%u full %ux%u scaled %d zoom %.4f fit %d turns %d frame %zu\n",
+            fprintf(text, "bitmap %ux%u full %ux%u scaled %d zoom %.4f tracking %d mode %d turns %d frame %zu\n",
                     image_->width, image_->height, image_->fullWidth, image_->fullHeight,
-                    image_->scaled ? 1 : 0, view_.zoom, view_.fit ? 1 : 0, turns_, frame_);
+                    image_->scaled ? 1 : 0, view_.zoom, view_.tracking ? 1 : 0,
+                    static_cast<int>(mode_), turns_, frame_);
         } else {
             fprintf(text, "no image\n");
         }
@@ -666,7 +670,7 @@ LRESULT Canvas::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
                 target_->Resize(D2D1::SizeU(std::max<UINT>(LOWORD(lParam), 1),
                                             std::max<UINT>(HIWORD(lParam), 1)));
             }
-            core::relayout(view_, orientedSize(), viewportSize());
+            core::relayout(view_, mode_, orientedSize(), viewportSize());
             checkResolution();
             InvalidateRect(hwnd_, nullptr, FALSE);
             return 0;
@@ -775,8 +779,8 @@ LRESULT Canvas::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
             while (std::abs(wheelRemainder_) >= WHEEL_DELTA) {
                 bool zoomIn = wheelRemainder_ > 0;
                 wheelRemainder_ += zoomIn ? -WHEEL_DELTA : WHEEL_DELTA;
-                double next = core::stepZoom(view_.zoom, zoomIn, core::fitZoom(image, viewport));
-                core::zoomAt(view_, image, viewport, next, p.x, p.y);
+                double next = core::stepZoom(view_.zoom, zoomIn, core::fitRatio(image, viewport));
+                core::zoomAt(view_, mode_, image, viewport, next, p.x, p.y);
                 changed = true;
             }
             if (changed) viewChanged();

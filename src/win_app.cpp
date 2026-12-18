@@ -1,9 +1,12 @@
 #include "win_app.h"
 
 #include "rotate_save.h"
+#include "win_clipboard.h"
+#include "win_register.h"
 
 #include <algorithm>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <thread>
 #include <windowsx.h>
 
@@ -93,6 +96,9 @@ bool AppWindow::create(HINSTANCE instance, int showCommand, const std::wstring& 
     AppendMenuW(viewMenu_, MF_STRING, kCmdFullScreen, L"&Full Screen\tF11");
     aboutMenu_ = CreatePopupMenu();
     AppendMenuW(aboutMenu_, MF_STRING, kCmdCheckUpdates, L"Check for &Updates...");
+    AppendMenuW(aboutMenu_, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(aboutMenu_, MF_STRING, kCmdRegister, L"Make Viewr the &Default Image Viewer...");
+    AppendMenuW(aboutMenu_, MF_STRING, kCmdUnregister, L"&Stop Using Viewr as the Default");
     AppendMenuW(aboutMenu_, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(aboutMenu_, MF_STRING, kCmdAbout, L"&About Viewr");
 
@@ -372,9 +378,17 @@ void AppWindow::command(WORD id) {
             break;
         case kCmdRotateLeft: rotate(false); break;
         case kCmdRotateRight: rotate(true); break;
-        case kCmdToggleFit: canvas_.toggleFit(); break;
-        case kCmdFit: canvas_.fit(); break;
-        case kCmdActualSize: canvas_.actualSize(); break;
+        case kCmdCycleViewMode: canvas_.cycleViewMode(); break;
+        case kCmdResetView: canvas_.resetView(); break;
+        case kCmdCopyImage: copyCurrentImage(); break;
+        case kCmdOpenWith: openWith(); break;
+        case kCmdRegister: makeDefault(); break;
+        case kCmdUnregister:
+            unregisterAsDefault();
+            MessageBoxW(hwnd_, L"Viewr is no longer the default image viewer. Windows will use "
+                               L"its previous apps, or ask, the next time you open an image.",
+                        kAppTitle, MB_ICONINFORMATION | MB_OK);
+            break;
         case kCmdZoomIn: canvas_.zoomStep(true); break;
         case kCmdZoomOut: canvas_.zoomStep(false); break;
         case kCmdToggleInfo: setInfoVisible(!settings_.infoPanel); break;
@@ -444,7 +458,11 @@ bool AppWindow::handleKey(WPARAM key) {
         case '0':
         case VK_NUMPAD0:
             if (!ctrl) return false;
-            command(alt ? kCmdActualSize : kCmdFit);
+            command(kCmdResetView);
+            return true;
+        case 'C':
+            if (!ctrl || alt || shift) return false;
+            command(kCmdCopyImage);
             return true;
         case VK_F10:
             if (shift || ctrl) return false;
@@ -488,7 +506,7 @@ void AppWindow::applyTheme() {
 
 void AppWindow::updateTitle() {
     if (currentPath_.empty()) {
-        chrome_.setTitle(kAppTitle, L"");
+        chrome_.setTitle(L"", L""); // the caption already shows the app name
         SetWindowTextW(hwnd_, kAppTitle);
         return;
     }
@@ -503,6 +521,7 @@ void AppWindow::updateTitle() {
 
 void AppWindow::updateInfo() {
     if (!settings_.infoPanel) return;
+    info_.setPath(currentPath_);
     const DecodedImage* image = canvas_.image();
     if (image && image->path == currentPath_) {
         info_.setLines(describeImage(*image, canvas_.pendingTurns()));
@@ -583,6 +602,90 @@ void AppWindow::saveState() {
     settings_.maximized = placement.showCmd == SW_SHOWMAXIMIZED;
     settings_.boundsValid = true;
     saveSettings(settings_);
+}
+
+void AppWindow::showContextMenu(POINT screen) {
+    const DecodedImage* image = canvas_.image();
+    if (!image || !image->ok()) return;
+    if (screen.x == -1 && screen.y == -1) {
+        // From the keyboard: centre of the image area.
+        RECT r = {};
+        GetWindowRect(canvas_.hwnd(), &r);
+        screen = POINT{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+    }
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, kCmdCopyImage, L"&Copy Image\tCtrl+C");
+    AppendMenuW(menu, MF_STRING, kCmdOpenWith, L"Open &With...");
+    TrackPopupMenuEx(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON, screen.x, screen.y,
+                     hwnd_, nullptr);
+    DestroyMenu(menu);
+}
+
+void AppWindow::copyCurrentImage() {
+    const DecodedImage* shown = canvas_.image();
+    if (!shown || !shown->ok()) return;
+    core::Orientation orientation =
+        core::decodeOrientation(core::rotateOrientation(shown->orientation, canvas_.pendingTurns()));
+
+    // The copy is full resolution, even when the screen shows a smaller decode.
+    std::shared_ptr<const DecodedImage> full;
+    size_t frame = canvas_.currentFrame();
+    if (shown->scaled) {
+        HCURSOR previous = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+        DecodeOptions options;
+        options.allFrames = false;
+        full = decodeImage(shown->path, options);
+        SetCursor(previous);
+        frame = 0;
+        if (!full->ok()) {
+            canvas_.showToast(L"Couldn't copy the image. " + full->error);
+            return;
+        }
+    }
+    const DecodedImage& source = full ? *full : *shown;
+    if (copyImage(hwnd_, source, frame, orientation)) {
+        canvas_.showToast(L"Image copied");
+    } else {
+        canvas_.showToast(L"Couldn't copy the image to the clipboard");
+    }
+}
+
+void AppWindow::openWith() {
+    const DecodedImage* image = canvas_.image();
+    if (!image || currentPath_.empty()) return;
+    // The other app should see the rotation, so save it first.
+    if (canvas_.pendingTurns() != 0) {
+        leaveCurrent(true);
+        schedule();
+    }
+    OPENASINFO info = {};
+    info.pcszFile = currentPath_.c_str();
+    info.oaifInFlags = OAIF_EXEC;
+    SHOpenWithDialog(hwnd_, &info);
+}
+
+void AppWindow::makeDefault() {
+    if (MessageBoxW(hwnd_,
+                    L"Make Viewr the default app for photos and camera RAW files?\n\n"
+                    L"Viewr also adds \"Open with Viewr\" to the right-click menu of images and "
+                    L"a Start menu shortcut. Everything is for your account only, and About "
+                    L"\x2192 Stop Using Viewr as the Default undoes it.",
+                    kAppTitle, MB_ICONQUESTION | MB_YESNO) != IDYES) {
+        return;
+    }
+    std::wstring error;
+    if (!registerAsDefault(&error)) {
+        MessageBoxW(hwnd_, (L"Viewr couldn't register itself.\n\n" + error).c_str(), kAppTitle,
+                    MB_ICONWARNING | MB_OK);
+        return;
+    }
+    if (MessageBoxW(hwnd_,
+                    L"Viewr is registered for your image types.\n\nWindows sometimes keeps an "
+                    L"earlier choice or asks once which app to use. Open Settings to check that "
+                    L"Viewr is the default?",
+                    kAppTitle, MB_ICONINFORMATION | MB_YESNO) == IDYES) {
+        openDefaultAppsSettings();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -844,6 +947,14 @@ LRESULT AppWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
             command(LOWORD(wParam));
             return 0;
 
+        case WM_CONTEXTMENU:
+            // Right-clicks on the image arrive here from the canvas.
+            if (reinterpret_cast<HWND>(wParam) == canvas_.hwnd()) {
+                showContextMenu(POINT{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+                return 0;
+            }
+            break;
+
         case WM_INITMENUPOPUP: {
             HMENU menu = reinterpret_cast<HMENU>(wParam);
             if (menu == viewMenu_) {
@@ -853,6 +964,8 @@ LRESULT AppWindow::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
                 CheckMenuItem(menu, kCmdFullScreen, fullscreen_ ? MF_CHECKED : MF_UNCHECKED);
             } else if (menu == aboutMenu_) {
                 EnableMenuItem(menu, kCmdCheckUpdates, updateBusy_ ? MF_GRAYED : MF_ENABLED);
+                EnableMenuItem(menu, kCmdUnregister,
+                               isRegisteredAsDefault() ? MF_ENABLED : MF_GRAYED);
             }
             return 0;
         }

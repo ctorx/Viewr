@@ -5,6 +5,18 @@
 
 namespace core {
 
+namespace {
+constexpr double kEpsilon = 1e-9;
+} // namespace
+
+ViewMode nextViewMode(ViewMode mode) {
+    switch (mode) {
+        case ViewMode::Default: return ViewMode::Actual;
+        case ViewMode::Actual: return ViewMode::Fit;
+        default: return ViewMode::Default;
+    }
+}
+
 Orientation decodeOrientation(int exif) {
     switch (exif) {
         case 2: return {true, 0};
@@ -39,22 +51,24 @@ SizeD rotatedSize(SizeD image, int quarterTurns) {
     return image;
 }
 
-double fitZoom(SizeD image, SizeD viewport) {
+double fitRatio(SizeD image, SizeD viewport) {
     if (image.width <= 0 || image.height <= 0 || viewport.width <= 0 || viewport.height <= 0) {
         return 1.0;
     }
-    double zoom = std::min(viewport.width / image.width, viewport.height / image.height);
-    return std::min(zoom, 1.0);
+    return std::min(viewport.width / image.width, viewport.height / image.height);
+}
+
+double fitZoom(SizeD image, SizeD viewport) { return std::min(fitRatio(image, viewport), 1.0); }
+
+double modeZoom(ViewMode mode, SizeD image, SizeD viewport) {
+    switch (mode) {
+        case ViewMode::Actual: return 1.0;
+        case ViewMode::Fit: return std::min(fitRatio(image, viewport), kMaxZoom);
+        default: return fitZoom(image, viewport);
+    }
 }
 
 double minZoom(SizeD image, SizeD viewport) { return fitZoom(image, viewport); }
-
-void applyFit(ViewState& view, SizeD image, SizeD viewport) {
-    view.fit = true;
-    view.zoom = fitZoom(image, viewport);
-    view.centerX = 0.5;
-    view.centerY = 0.5;
-}
 
 void clampCenter(ViewState& view, SizeD image, SizeD viewport) {
     if (image.width <= 0 || image.height <= 0 || view.zoom <= 0) return;
@@ -68,51 +82,58 @@ void clampCenter(ViewState& view, SizeD image, SizeD viewport) {
     view.centerY = clampAxis(view.centerY, image.height, viewport.height, view.zoom);
 }
 
-void relayout(ViewState& view, SizeD image, SizeD viewport) {
-    if (view.fit) {
-        applyFit(view, image, viewport);
+void applyMode(ViewState& view, ViewMode mode, SizeD image, SizeD viewport) {
+    view.tracking = true;
+    view.zoom = modeZoom(mode, image, viewport);
+    view.centerX = 0.5;
+    view.centerY = 0.5;
+    clampCenter(view, image, viewport);
+}
+
+void relayout(ViewState& view, ViewMode mode, SizeD image, SizeD viewport) {
+    if (view.tracking) {
+        // Keep the centre: in Actual mode the user may have panned.
+        double cx = view.centerX, cy = view.centerY;
+        view.zoom = modeZoom(mode, image, viewport);
+        view.centerX = cx;
+        view.centerY = cy;
+        clampCenter(view, image, viewport);
         return;
     }
     clampCenter(view, image, viewport);
 }
 
-void zoomAt(ViewState& view, SizeD image, SizeD viewport, double zoom, double pointX,
-            double pointY) {
+void zoomAt(ViewState& view, ViewMode mode, SizeD image, SizeD viewport, double zoom,
+            double pointX, double pointY) {
     if (image.width <= 0 || image.height <= 0) return;
-    double lowest = minZoom(image, viewport);
-    if (zoom <= lowest + 1e-9) {
-        applyFit(view, image, viewport);
-        return;
-    }
-    zoom = std::min(zoom, kMaxZoom);
+    zoom = std::clamp(zoom, minZoom(image, viewport), kMaxZoom);
 
     // The image point under the cursor, as fractions of the image.
     double fx = view.centerX + (pointX - viewport.width / 2.0) / (view.zoom * image.width);
     double fy = view.centerY + (pointY - viewport.height / 2.0) / (view.zoom * image.height);
 
-    view.fit = false;
     view.zoom = zoom;
     view.centerX = fx - (pointX - viewport.width / 2.0) / (zoom * image.width);
     view.centerY = fy - (pointY - viewport.height / 2.0) / (zoom * image.height);
     clampCenter(view, image, viewport);
+    view.tracking = std::fabs(zoom - modeZoom(mode, image, viewport)) < 1e-6;
 }
 
-double stepZoom(double zoom, bool zoomIn, double fit) {
+double stepZoom(double zoom, bool zoomIn, double ratio) {
     double next = zoomIn ? zoom * kZoomStep : zoom / kZoomStep;
     // Land on the two levels people care about when a step passes them.
-    for (double stop : {1.0, fit}) {
-        if (zoomIn && zoom < stop - 1e-9 && next > stop + 1e-9) return stop;
-        if (!zoomIn && zoom > stop + 1e-9 && next < stop - 1e-9) return stop;
+    double low = std::min(1.0, ratio);
+    double high = std::max(1.0, ratio);
+    if (zoomIn) {
+        for (double stop : {low, high}) {
+            if (zoom < stop - kEpsilon && next > stop + kEpsilon) return stop;
+        }
+    } else {
+        for (double stop : {high, low}) {
+            if (zoom > stop + kEpsilon && next < stop - kEpsilon) return stop;
+        }
     }
     return std::min(next, kMaxZoom);
-}
-
-void actualSize(ViewState& view, SizeD image, SizeD viewport) {
-    view.fit = fitZoom(image, viewport) >= 1.0;
-    view.zoom = 1.0;
-    view.centerX = 0.5;
-    view.centerY = 0.5;
-    clampCenter(view, image, viewport);
 }
 
 void pan(ViewState& view, SizeD image, SizeD viewport, double dx, double dy) {
@@ -122,7 +143,7 @@ void pan(ViewState& view, SizeD image, SizeD viewport, double dx, double dy) {
     clampCenter(view, image, viewport);
 }
 
-void rotateView(ViewState& view, SizeD imageBefore, SizeD viewport, bool clockwise) {
+void rotateView(ViewState& view, ViewMode mode, SizeD imageBefore, SizeD viewport, bool clockwise) {
     double cx = view.centerX;
     double cy = view.centerY;
     if (clockwise) {
@@ -132,8 +153,7 @@ void rotateView(ViewState& view, SizeD imageBefore, SizeD viewport, bool clockwi
         view.centerX = cy;
         view.centerY = 1.0 - cx;
     }
-    SizeD after = rotatedSize(imageBefore, 1);
-    relayout(view, after, viewport);
+    relayout(view, mode, rotatedSize(imageBefore, 1), viewport);
 }
 
 RectD imageRect(const ViewState& view, SizeD image, SizeD viewport) {
@@ -147,6 +167,32 @@ RectD imageRect(const ViewState& view, SizeD image, SizeD viewport) {
 bool canPan(const ViewState& view, SizeD image, SizeD viewport) {
     return image.width * view.zoom > viewport.width + 0.5 ||
            image.height * view.zoom > viewport.height + 0.5;
+}
+
+std::vector<uint32_t> orientPixels(const uint32_t* pixels, uint32_t width, uint32_t height,
+                                   Orientation o, uint32_t* outWidth, uint32_t* outHeight) {
+    const int turns = ((o.quarterTurns % 4) + 4) % 4;
+    const uint32_t w = width, h = height;
+    const uint32_t ow = (turns % 2) ? h : w;
+    const uint32_t oh = (turns % 2) ? w : h;
+    std::vector<uint32_t> out(static_cast<size_t>(ow) * oh);
+    for (uint32_t y = 0; y < h; ++y) {
+        const uint32_t* row = pixels + static_cast<size_t>(y) * w;
+        for (uint32_t x = 0; x < w; ++x) {
+            uint32_t mx = o.mirror ? w - 1 - x : x;
+            uint32_t dx = mx, dy = y;
+            switch (turns) {
+                case 1: dx = h - 1 - y; dy = mx; break;
+                case 2: dx = w - 1 - mx; dy = h - 1 - y; break;
+                case 3: dx = y; dy = w - 1 - mx; break;
+                default: break;
+            }
+            out[static_cast<size_t>(dy) * ow + dx] = row[x];
+        }
+    }
+    *outWidth = ow;
+    *outHeight = oh;
+    return out;
 }
 
 } // namespace core

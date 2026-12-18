@@ -48,6 +48,12 @@ private:
     void saveRotationOf(const std::wstring& path, int turns, bool wait);
     void leaveCurrent(bool wait);
 
+    // Right-click actions on the image, and file association.
+    void showContextMenu(POINT screen);
+    void copyCurrentImage();
+    void openWith();
+    void makeDefault();
+
     // Window.
     void command(WORD id);
     bool handleKey(WPARAM key);

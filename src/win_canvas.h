@@ -25,9 +25,8 @@ enum Command : WORD {
     kCmdLast,
     kCmdRotateLeft,
     kCmdRotateRight,
-    kCmdToggleFit,
-    kCmdFit,
-    kCmdActualSize,
+    kCmdCycleViewMode,
+    kCmdResetView,
     kCmdZoomIn,
     kCmdZoomOut,
     kCmdToggleInfo,
@@ -35,6 +34,10 @@ enum Command : WORD {
     kCmdFullScreen,
     kCmdCheckUpdates,
     kCmdAbout,
+    kCmdCopyImage,
+    kCmdOpenWith,
+    kCmdRegister,
+    kCmdUnregister,
 };
 
 // Posted to the parent when the zoom needs more pixels than the screen-sized
@@ -70,10 +73,15 @@ public:
     void clearPendingTurns() { turns_ = 0; }
 
     void zoomStep(bool zoomIn); // around the centre of the view
-    void toggleFit();
-    void fit();
-    void actualSize();
-    bool isFit() const { return view_.fit; }
+
+    // The view mode applies to every image shown until it changes again.
+    // Cycling moves Default -> Actual -> Fit and re-sizes the current image.
+    void cycleViewMode();
+    core::ViewMode viewMode() const { return mode_; }
+    // Returns the current image to its view mode's size, centred.
+    void resetView();
+
+    size_t currentFrame() const { return frame_; }
 
     void setAnimationsEnabled(bool enabled);
     void setInfoActive(bool active);
@@ -89,7 +97,7 @@ private:
     static LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
     LRESULT handleMessage(UINT message, WPARAM wParam, LPARAM lParam);
 
-    enum Button { kPrev, kRotateLeft, kFitButton, kRotateRight, kNext, kInfo, kButtonCount };
+    enum Button { kPrev, kRotateLeft, kModeButton, kRotateRight, kNext, kInfo, kButtonCount };
 
     int scale(int value) const { return MulDiv(value, dpi_, 96); }
     core::SizeD viewportSize() const;
@@ -151,6 +159,7 @@ private:
     size_t frame_ = 0;
     bool animate_ = true;
     core::ViewState view_;
+    core::ViewMode mode_ = core::ViewMode::Default;
     int turns_ = 0;
     bool fullRequested_ = false;
 
