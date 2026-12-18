@@ -478,11 +478,8 @@ LRESULT InfoPanel::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
                                                     std::max<LONG>(client.bottom, 1));
             HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
             HGDIOBJ oldFont = SelectObject(dc, font_);
-            // The panel sits on the canvas colour. A faint divider on the
-            // left sets it apart, matching the one under the caption.
+            // The panel shares the image area's background, with no border.
             fillRect(dc, client, theme_.canvas);
-            RECT edge = {0, 0, std::max(1, scale(1)), client.bottom};
-            fillRect(dc, edge, theme_.divider);
             contentHeight_ = layout(dc, client, true);
             BitBlt(target, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
             SelectObject(dc, oldFont);
