@@ -15,16 +15,18 @@ namespace {
 const wchar_t* const kClassName = L"ViewrInfoPanel";
 
 // Layout in logical pixels.
-constexpr int kPadding = 20;
-constexpr int kPaddingLeft = 40; // room between the divider and the text
-constexpr int kPaddingTop = 40;  // the same room below the caption's divider
-constexpr int kCopySize = 28;
-constexpr int kHistogramHeight = 64;
-constexpr int kLabelWidth = 112;
-constexpr int kColumnGap = 12;
-constexpr int kRowGap = 7;
-constexpr int kSectionGap = 22;
-constexpr int kTitleGap = 8; // between a section title and its first row
+constexpr int kPadding = 20;      // bottom
+constexpr int kPaddingLeft = 80;  // room between the divider and the text
+constexpr int kPaddingRight = 32;
+constexpr int kPaddingTop = 40;   // room below the caption's divider
+constexpr int kCopySize = 32;
+constexpr int kHistogramHeight = 72;
+constexpr int kLabelWidth = 134;
+constexpr int kColumnGap = 14;
+constexpr int kRowGap = 10;
+constexpr int kLineGap = 4;       // between the summary lines under the name
+constexpr int kSectionGap = 26;
+constexpr int kTitleGap = 10;     // between a section title and its first row
 
 constexpr UINT_PTR kTimerCopied = 1;
 constexpr UINT kCopiedMs = 1500;
@@ -178,10 +180,10 @@ void InfoPanel::rebuildFonts() {
     NONCLIENTMETRICSW metrics = {sizeof(metrics)};
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0,
                                static_cast<UINT>(dpi_));
-    // A notch above the system message font (9pt becomes 10.5pt), which
-    // reads small next to a photo.
+    // Well above the system message font (9pt becomes 12.6pt), which reads
+    // small next to a photo.
     LOGFONTW body = metrics.lfMessageFont;
-    body.lfHeight = MulDiv(body.lfHeight, 7, 6);
+    body.lfHeight = MulDiv(body.lfHeight, 7, 5);
     font_ = CreateFontIndirectW(&body);
 
     LOGFONTW link = body;
@@ -194,12 +196,12 @@ void InfoPanel::rebuildFonts() {
     nameFont_ = CreateFontIndirectW(&name);
 
     LOGFONTW section = metrics.lfMessageFont;
-    section.lfHeight = MulDiv(section.lfHeight, 8, 9);
+    section.lfHeight = MulDiv(section.lfHeight, 16, 15);
     section.lfWeight = FW_SEMIBOLD;
     sectionFont_ = CreateFontIndirectW(&section);
 
     LOGFONTW icon = {};
-    icon.lfHeight = -scale(16);
+    icon.lfHeight = -scale(19);
     icon.lfCharSet = DEFAULT_CHARSET;
     icon.lfQuality = CLEARTYPE_QUALITY;
     wcsncpy_s(icon.lfFaceName, L"codicon", _TRUNCATE);
@@ -264,7 +266,7 @@ void InfoPanel::drawHistogram(HDC dc, const RECT& box) const {
 
 int InfoPanel::layout(HDC dc, const RECT& client, bool draw) {
     const int left = scale(kPaddingLeft);
-    const int right = std::max(left + 1, static_cast<int>(client.right) - scale(kPadding));
+    const int right = std::max(left + 1, static_cast<int>(client.right) - scale(kPaddingRight));
     const UINT wrap = DT_LEFT | DT_TOP | DT_WORDBREAK | DT_EDITCONTROL | DT_NOPREFIX;
     SetBkMode(dc, TRANSPARENT);
     copyRect_ = folderRect_ = mapsRect_ = RECT{};
@@ -305,7 +307,7 @@ int InfoPanel::layout(HDC dc, const RECT& client, bool draw) {
             SetTextColor(dc, theme_.muted);
             DrawTextW(dc, line->c_str(), -1, &r, wrap);
         }
-        y = r.bottom + scale(2);
+        y = r.bottom + scale(kLineGap);
     }
 
     // The folder, as a link that shows the file in File Explorer. Long
@@ -478,8 +480,11 @@ LRESULT InfoPanel::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
                                                     std::max<LONG>(client.bottom, 1));
             HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
             HGDIOBJ oldFont = SelectObject(dc, font_);
-            // The panel shares the image area's background, with no border.
+            // The panel shares the image area's background. A faint divider
+            // on the left, the same colour as the caption's, sets it apart.
             fillRect(dc, client, theme_.canvas);
+            RECT edge = {0, 0, std::max(1, scale(1)), client.bottom};
+            fillRect(dc, edge, theme_.divider);
             contentHeight_ = layout(dc, client, true);
             BitBlt(target, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
             SelectObject(dc, oldFont);
