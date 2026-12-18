@@ -197,7 +197,7 @@ void InfoPanel::rebuildFonts() {
 
     LOGFONTW section = metrics.lfMessageFont;
     section.lfHeight = MulDiv(section.lfHeight, 16, 15);
-    section.lfWeight = FW_SEMIBOLD;
+    section.lfWeight = FW_BOLD;
     sectionFont_ = CreateFontIndirectW(&section);
 
     LOGFONTW icon = {};

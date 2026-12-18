@@ -266,26 +266,32 @@ void WindowChrome::paint(HDC dc, const RECT& client) const {
         DrawTextW(dc, items_[i].label.c_str(), -1, &bounds, menuFlags);
     }
 
-    // Title: the file name, then its place in the folder, muted.
+    // Title: the file name, then its place in the folder, muted. Centred on
+    // the whole window, not on the space between the menus and the buttons,
+    // and nudged sideways only when it would run into either.
     int left = items_.empty() ? scale(kIconLeft) : items_.back().bounds.right + scale(kTitleGap);
     int right = buttonRect(2, client).left - scale(8);
     SelectObject(dc, captionFont_);
-    if (right > left) {
-        SIZE positionSize = {};
+    if (right > left && !name_.empty()) {
         std::wstring position = position_.empty() ? L"" : L"   " + position_;
+        SIZE nameSize = {}, positionSize = {};
+        GetTextExtentPoint32W(dc, name_.c_str(), static_cast<int>(name_.size()), &nameSize);
         if (!position.empty()) {
             GetTextExtentPoint32W(dc, position.c_str(), static_cast<int>(position.size()), &positionSize);
         }
-        RECT nameRect = {left, 0, std::max(left, right - static_cast<int>(positionSize.cx)), captionHeight()};
+        const int total = static_cast<int>(nameSize.cx + positionSize.cx);
+        int start = left;
+        int nameRight = right - static_cast<int>(positionSize.cx); // when it does not fit
+        if (total <= right - left) {
+            start = std::clamp((static_cast<int>(client.right) - total) / 2, left, right - total);
+            nameRight = start + static_cast<int>(nameSize.cx);
+        }
+        RECT nameRect = {start, 0, std::max(start, nameRight), captionHeight()};
         SetTextColor(dc, text);
-        RECT measured = nameRect;
-        DrawTextW(dc, name_.c_str(), -1, &measured,
-                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | DT_CALCRECT);
-        int nameRight = std::min(measured.right, nameRect.right);
         DrawTextW(dc, name_.c_str(), -1, &nameRect,
                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         if (!position.empty()) {
-            RECT positionRect = {nameRight, 0, right, captionHeight()};
+            RECT positionRect = {nameRect.right, 0, right, captionHeight()};
             SetTextColor(dc, blend(text, active ? theme_.captionBackground : theme_.captionInactive, 45));
             DrawTextW(dc, position.c_str(), -1, &positionRect,
                       DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
