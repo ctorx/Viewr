@@ -30,6 +30,10 @@ struct Theme {
     COLORREF muted = RGB(110, 110, 110);
     COLORREF accent = RGB(0, 106, 177);
     COLORREF error = RGB(196, 43, 28);
+
+    // The faint line under the caption and beside the info panel: the
+    // border colour faded most of the way into the canvas.
+    COLORREF divider = RGB(234, 234, 234);
 };
 
 Theme makeTheme(bool dark);

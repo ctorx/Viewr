@@ -16,9 +16,8 @@ const wchar_t* const kClassName = L"ViewrInfoPanel";
 
 // Layout in logical pixels.
 constexpr int kPadding = 20;
-constexpr int kPaddingLeft = 32; // extra room between the divider and the text
-// How far the divider fades from the border colour toward the background.
-constexpr int kDividerFade = 55;
+constexpr int kPaddingLeft = 40; // room between the divider and the text
+constexpr int kPaddingTop = 40;  // the same room below the caption's divider
 constexpr int kCopySize = 28;
 constexpr int kHistogramHeight = 64;
 constexpr int kLabelWidth = 112;
@@ -270,13 +269,13 @@ int InfoPanel::layout(HDC dc, const RECT& client, bool draw) {
     SetBkMode(dc, TRANSPARENT);
     copyRect_ = folderRect_ = mapsRect_ = RECT{};
 
-    int y = scale(kPadding) - scroll_;
+    int y = scale(kPaddingTop) - scroll_;
     if (!hasContent_) {
         SelectObject(dc, font_);
         SetTextColor(dc, theme_.muted);
         RECT r = {left, y, right, y + scale(40)};
         if (draw) DrawTextW(dc, L"No image", -1, &r, wrap);
-        return scale(kPadding) * 2;
+        return scale(kPaddingTop) + scale(kPadding);
     }
 
     // The file name, with the copy-path button beside it.
@@ -479,12 +478,11 @@ LRESULT InfoPanel::handleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
                                                     std::max<LONG>(client.bottom, 1));
             HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
             HGDIOBJ oldFont = SelectObject(dc, font_);
-            // The panel sits on the canvas colour and flows into the caption
-            // above it, like the image area does. Only a faint divider on the
-            // left sets it apart.
+            // The panel sits on the canvas colour. A faint divider on the
+            // left sets it apart, matching the one under the caption.
             fillRect(dc, client, theme_.canvas);
             RECT edge = {0, 0, std::max(1, scale(1)), client.bottom};
-            fillRect(dc, edge, blend(theme_.barBorder, theme_.canvas, kDividerFade));
+            fillRect(dc, edge, theme_.divider);
             contentHeight_ = layout(dc, client, true);
             BitBlt(target, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
             SelectObject(dc, oldFont);

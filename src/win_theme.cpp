@@ -13,10 +13,28 @@ using FlushMenuThemesFn = void(WINAPI*)();
 
 } // namespace
 
+namespace {
+
+// How far the divider fades from the border colour toward the canvas.
+constexpr int kDividerFade = 75;
+
+COLORREF blend(COLORREF a, COLORREF b, int percentB) {
+    int inverse = 100 - percentB;
+    return RGB((GetRValue(a) * inverse + GetRValue(b) * percentB) / 100,
+               (GetGValue(a) * inverse + GetGValue(b) * percentB) / 100,
+               (GetBValue(a) * inverse + GetBValue(b) * percentB) / 100);
+}
+
+} // namespace
+
 Theme makeTheme(bool dark) {
     Theme t;
     t.dark = dark;
-    if (!dark) return t; // the defaults are the light palette
+    if (!dark) {
+        // The defaults are the light palette.
+        t.divider = blend(t.barBorder, t.canvas, kDividerFade);
+        return t;
+    }
 
     t.canvas = RGB(26, 26, 26);
     t.captionBackground = RGB(26, 26, 26);
@@ -35,6 +53,7 @@ Theme makeTheme(bool dark) {
     t.muted = RGB(157, 157, 157);
     t.accent = RGB(55, 148, 255);
     t.error = RGB(255, 123, 114);
+    t.divider = blend(t.barBorder, t.canvas, kDividerFade);
     return t;
 }
 

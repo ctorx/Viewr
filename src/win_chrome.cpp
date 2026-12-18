@@ -293,6 +293,10 @@ void WindowChrome::paint(HDC dc, const RECT& client) const {
     }
     SelectObject(dc, previousFont);
 
+    // A faint divider along the bottom, matching the info panel's.
+    RECT divider = {0, captionHeight() - std::max(1, scale(1)), client.right, captionHeight()};
+    fillRect(dc, divider, theme_.divider);
+
     // Window buttons.
     const LRESULT kButtons[3] = {HTCLOSE, HTMAXBUTTON, HTMINBUTTON};
     for (int i = 0; i < 3; ++i) {
