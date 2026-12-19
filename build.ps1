@@ -112,7 +112,7 @@ if ($DebugBuild) {
 $libs = @(
     'user32.lib', 'gdi32.lib', 'shell32.lib', 'shlwapi.lib', 'advapi32.lib', 'dwmapi.lib',
     'uxtheme.lib', 'ole32.lib', 'oleaut32.lib', 'propsys.lib', 'windowscodecs.lib',
-    'winhttp.lib', 'version.lib', 'd2d1.lib', 'dwrite.lib', 'ws2_32.lib', $libraw, $webp
+    'winhttp.lib', 'version.lib', 'comctl32.lib', 'winspool.lib', 'd2d1.lib', 'dwrite.lib', 'ws2_32.lib', $libraw, $webp
 )
 
 $link = @('/link', '/SUBSYSTEM:WINDOWS', '/MANIFEST:EMBED', '/MANIFESTUAC:NO',

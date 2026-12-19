@@ -2,7 +2,7 @@
 
 #include "rotate_save.h"
 #include "win_clipboard.h"
-#include "win_print.h"
+#include "win_print_dialog.h"
 #include "win_recycle.h"
 #include "win_register.h"
 
@@ -721,48 +721,25 @@ void AppWindow::deleteCurrent() {
 
 void AppWindow::print() {
     const DecodedImage* shown = canvas_.image();
-    if (!shown || !shown->ok() || currentPath_.empty()) return;
-
-    // The dialog reads the file itself, so a pending rotation must be saved
-    // first, as for Open With. Formats it can't read, and rotations that
-    // can't be saved, go through a temporary copy of what is on screen.
-    bool direct = printsDirectly(currentPath_);
-    if (direct && canvas_.pendingTurns() != 0) {
-        if (canSaveRotation(currentPath_)) {
-            leaveCurrent(true);
-            schedule();
-        } else {
-            direct = false;
-        }
-    }
-
-    std::wstring target = currentPath_;
-    std::wstring error;
-    if (!direct) {
-        core::Orientation orientation = core::decodeOrientation(
-            core::rotateOrientation(shown->orientation, canvas_.pendingTurns()));
-        std::shared_ptr<const DecodedImage> full;
-        size_t frame = canvas_.currentFrame();
+    if (!shown || !shown->ok()) return;
+    // Print at full resolution, turned the way the picture is shown.
+    core::Orientation orientation =
+        core::decodeOrientation(core::rotateOrientation(shown->orientation, canvas_.pendingTurns()));
+    std::shared_ptr<const DecodedImage> full;
+    size_t frame = canvas_.currentFrame();
+    if (shown->scaled) {
         HCURSOR previous = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
-        if (shown->scaled) {
-            DecodeOptions options;
-            options.allFrames = false;
-            full = decodeImage(shown->path, options);
-            frame = 0;
-        }
-        const DecodedImage& source = full ? *full : *shown;
-        target = source.ok() ? exportForPrinting(source, frame, orientation, &error) : std::wstring();
+        DecodeOptions options;
+        options.allFrames = false;
+        full = decodeImage(shown->path, options);
         SetCursor(previous);
-        if (target.empty()) {
-            MessageBoxW(hwnd_, (L"Viewr couldn't print this image.\n\n" + error).c_str(), kAppTitle,
-                        MB_ICONWARNING | MB_OK);
+        frame = 0;
+        if (!full->ok()) {
+            canvas_.showToast(L"Couldn't print the image. " + full->error);
             return;
         }
     }
-    if (!showPrintPictures(target, &error)) {
-        MessageBoxW(hwnd_, (L"Viewr couldn't open the Print Pictures dialog.\n\n" + error).c_str(),
-                    kAppTitle, MB_ICONWARNING | MB_OK);
-    }
+    showPrintDialog(hwnd_, full ? *full : *shown, frame, orientation, theme_, dpi_);
 }
 
 void AppWindow::makeDefault() {

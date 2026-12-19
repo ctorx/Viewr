@@ -64,7 +64,7 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
 | Change the view mode | The toolbar's mode button: Fit (the starting mode), then Default, then Actual size |
 | Return to the mode's size | `Ctrl+0` |
 | Copy the image | `Ctrl+C`, or right-click the image |
-| Print | `Ctrl+P`, or **File → Print...**. Opens Windows' Print Pictures dialog, the one Windows Photo Viewer used, with printer, paper size, quality, layouts (full page, 4×6, 5×7, wallet, contact sheet...), copies and "fit picture to frame" |
+| Print | `Ctrl+P`, or **File → Print...**. Viewr's print dialog works like Windows Photo Viewer's: printer, paper size, quality and paper type, a page preview, layouts (full page, 4×6, 5×7, 8×10, 3.5×5, wallet, contact sheet), copies of each, "Fit picture to frame", and the printer's own Options |
 | Exit | **File → Exit** |
 | Open in another app | Right-click the image, then **Open With...** |
 | Delete (to the Recycle Bin) | `Delete`, the toolbar's red X, or right-click the image |
@@ -160,7 +160,9 @@ builds never include it.
 | `src\win_info.*` | The image info panel |
 | `src\win_chrome.*` | The custom caption with the app name and inline menus |
 | `src\win_clipboard.*` | Copying text and images to the clipboard |
-| `src\win_print.*` | Printing through Windows' Print Pictures dialog |
+| `src\core\print_layout.*` | Print layouts: picture placement, cropping and page counts |
+| `src\win_printer.*` | Printers, their paper, quality and paper type options, and drawing pages |
+| `src\win_print_dialog.*` | The print dialog |
 | `src\win_register.*` | Making Viewr the default image viewer from the About menu |
 | `src\win_theme.*`, `src\win_settings.*`, `src\win_update.*` | Palette and dark mode, saved settings, the self-updater |
 
