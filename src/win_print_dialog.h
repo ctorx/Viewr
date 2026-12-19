@@ -1,9 +1,9 @@
-// Viewr's print dialog, modelled on Windows' Print Pictures dialog (the one
-// Windows Photo Viewer used): printer, paper size, quality and paper type at
-// the top; a page preview with page arrows; the layouts (full page, 4 x 6,
-// 5 x 7, 8 x 10, 3.5 x 5, wallet, contact sheet) down the right; copies of
-// each, "Fit picture to frame", the driver's Options, and Print and Cancel at
-// the bottom. It follows Viewr's light or dark theme.
+// Viewr's print dialog, laid out like the Windows 11 print dialog: printer,
+// paper size, quality, paper type, copies of each, a "Fit picture to frame"
+// switch and "More settings" (the driver's own options) down the left; the
+// page preview with page arrows and the layouts (full page, 4 x 6, 5 x 7,
+// 8 x 10, 3.5 x 5, wallet, contact sheet) as picture cards on the right; Print
+// and Cancel in the footer. It follows Viewr's light or dark theme.
 #pragma once
 
 #include "core/view_math.h"

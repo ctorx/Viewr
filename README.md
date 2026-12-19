@@ -64,7 +64,7 @@ self-contained `Viewr.exe` of about 2 MB, with no installer and no runtime.
 | Change the view mode | The toolbar's mode button: Fit (the starting mode), then Default, then Actual size |
 | Return to the mode's size | `Ctrl+0` |
 | Copy the image | `Ctrl+C`, or right-click the image |
-| Print | `Ctrl+P`, or **File → Print...**. Viewr's print dialog works like Windows Photo Viewer's: printer, paper size, quality and paper type, a page preview, layouts (full page, 4×6, 5×7, 8×10, 3.5×5, wallet, contact sheet), copies of each, "Fit picture to frame", and the printer's own Options |
+| Print | `Ctrl+P`, or **File → Print...**. Viewr's print dialog, laid out like Windows 11's, has Windows Photo Viewer's options: printer, paper size, quality and paper type, a page preview, layouts (full page, 4×6, 5×7, 8×10, 3.5×5, wallet, contact sheet), copies of each, a "Fit picture to frame" switch, and More settings for the printer's own options |
 | Exit | **File → Exit** |
 | Open in another app | Right-click the image, then **Open With...** |
 | Delete (to the Recycle Bin) | `Delete`, the toolbar's red X, or right-click the image |
